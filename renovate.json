@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":dependencyDashboard"],
+  "forkProcessing": "enabled",
   "minimumReleaseAge": "5 days",
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
