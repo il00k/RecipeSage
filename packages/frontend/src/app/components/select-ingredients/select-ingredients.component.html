@@ -29,6 +29,18 @@
       </p>
       <ion-list inset="true">
         <ion-item-group>
+          @if (hasAnyCatalogMatch) {
+            <ion-item>
+              <ion-toggle
+                [(ngModel)]="useCatalogProducts"
+                (ngModelChange)="onUseCatalogProductsChange()"
+              >
+                {{
+                  "components.selectIngredients.useCatalogProducts" | translate
+                }}
+              </ion-toggle>
+            </ion-item>
+          }
           <ion-item>
             <ion-checkbox
               labelPlacement="end"
@@ -57,18 +69,53 @@
                   <ingredient-text
                     [text]="ingredient.plaintextContent"
                   ></ingredient-text>
-                  @if (pantryMatchesByIndex[i]; as pantryMatch) {
-                    <div class="pantry-match-row">
-                      <ion-badge
-                        [color]="pantryMatch.lowStock ? 'warning' : 'success'"
-                        class="pantry-match-badge"
-                      >
-                        {{ getPantryBadgeText(pantryMatch) }}
-                      </ion-badge>
-                    </div>
+                  @if (evaluationsByIndex[i]; as ev) {
+                    @if (ev.status !== "unmatched" && ev.product) {
+                      <div class="pantry-match-row">
+                        <ion-badge
+                          [color]="getBadgeColor(ev)"
+                          class="pantry-match-badge"
+                        >
+                          {{ getBadgeText(ev) }}
+                        </ion-badge>
+                      </div>
+                      @if (isUsingProductTitle(i)) {
+                        <div class="catalog-substitution-line">
+                          {{
+                            "components.selectIngredients.addsAsProduct"
+                              | translate: { title: ev.product.title }
+                          }}
+                        </div>
+                      }
+                    }
                   }
                 </div>
               </ion-checkbox>
+              @if (
+                useCatalogProducts &&
+                evaluationsByIndex[i]?.product &&
+                !editedTextByIngredientIndex.has(i)
+              ) {
+                <ion-button
+                  slot="end"
+                  fill="clear"
+                  color="medium"
+                  [attr.aria-label]="
+                    'components.selectIngredients.swapProductOrRecipe'
+                      | translate
+                  "
+                  [title]="
+                    'components.selectIngredients.swapProductOrRecipe'
+                      | translate
+                  "
+                  (click)="toggleUseProductForIndex(i)"
+                >
+                  <ion-icon
+                    slot="icon-only"
+                    icon="swap-horizontal-outline"
+                  ></ion-icon>
+                </ion-button>
+              }
               <ion-button
                 slot="end"
                 fill="clear"

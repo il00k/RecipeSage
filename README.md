@@ -10,7 +10,7 @@
 > #### Personal Enhancements in This Fork
 > - **Recipe Organization & Grouping** (`2026-12-18`): First-class `course`, `category`, `isFavorite`, and `lastViewedAt` fields across PostgreSQL/Prisma, tRPC, offline sync, exports, and MCP tools; My Recipes grouping bar (`All`, `Course`, `Category`, `Favorites`, `Last Viewed`, `Last Made`, `Rating`); sidebar Favorites & Recents shortcuts; and inline card/detail editing.
 > - **Pantry & Product Inventory** (`2026-12-19`): Unified `Product` catalog and Pantry (**On Hand** & **Product Inventory** tabs) with AI aisle auto-categorization, quantities/units with quick steppers, storage locations, low-stock & staple flags, expiration tracking, and **"What can I cook?"** integration with Search by Ingredients.
-> - **Bulk Import & Online Shopping** (`2026-12-19`): Downloadable CSV template, CSV export/import, Markdown (`.md`) file import, website product scraper (Shopify JSON, JSON-LD, Microdata/OpenGraph, and Gemini AI fallback) with per-item selection & on-hand toggles, Buy Online links/store/price fields, and two-way Shopping List / Pantry restocking and recipe ingredient matching.
+> - **Bulk Import & Smart Online Shopping** (`2026-12-19`): Downloadable CSV template, CSV export/import, Markdown (`.md`) file import, website product scraper (Shopify JSON, JSON-LD, Microdata/OpenGraph, and Gemini AI fallback) with per-item selection & on-hand toggles, Buy Online links/store/price/aliases/package-size/frequently-used fields, smart recipe-to-product catalog matching with quantity comparison & check-stock prompts, **`All` / `In-Store` / `Buy Online`** Shopping List filters, and exact-ID Pantry restocking.
 
 ---
 

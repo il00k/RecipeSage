@@ -34,12 +34,27 @@ export const shoppingListSummaryWithItems = {
         id: true,
         shoppingListId: true,
         title: true,
+        recipeNote: true,
         completed: true,
         categoryTitle: true,
         createdAt: true,
         updatedAt: true,
         user: userPublic,
         recipeId: true,
+        productId: true,
+        product: {
+          select: {
+            id: true,
+            title: true,
+            buyOnline: true,
+            store: true,
+            price: true,
+            productUrl: true,
+            inStock: true,
+            lowStock: true,
+            storageLocation: true,
+          },
+        },
         recipe: {
           select: {
             id: true,

@@ -80,9 +80,7 @@
         [ingredients]="recipe.ingredients"
         [initialScale]="scale"
         [initialUnitSystem]="unitSystem"
-        (selectedIngredientsChange)="
-          selectedIngredientsChange(recipe.id, $event)
-        "
+        (selectedItemsChange)="selectedItemsChange(recipe.id, $event)"
       ></select-ingredients>
       <br />
       <br />

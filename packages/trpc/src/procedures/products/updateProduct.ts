@@ -86,6 +86,7 @@ export const updateProduct = authenticatedProcedure
         ...(input.title !== undefined
           ? { title: input.title, normalizedKey: nextNormalizedKey }
           : {}),
+        ...(input.aliases !== undefined ? { aliases: input.aliases } : {}),
         ...(input.categoryTitle !== undefined
           ? { categoryTitle: input.categoryTitle?.trim() || null }
           : {}),
@@ -95,8 +96,17 @@ export const updateProduct = authenticatedProcedure
         ...(input.inStock !== undefined ? { inStock: input.inStock } : {}),
         ...(input.quantity !== undefined ? { quantity: input.quantity } : {}),
         ...(input.unit !== undefined ? { unit: input.unit } : {}),
+        ...(input.packageSize !== undefined
+          ? { packageSize: input.packageSize }
+          : {}),
+        ...(input.packageUnit !== undefined
+          ? { packageUnit: input.packageUnit }
+          : {}),
         lowStock: nextLowStock,
         ...(input.isStaple !== undefined ? { isStaple: input.isStaple } : {}),
+        ...(input.frequentlyUsed !== undefined
+          ? { frequentlyUsed: input.frequentlyUsed }
+          : {}),
         ...(input.buyOnline !== undefined
           ? { buyOnline: input.buyOnline }
           : {}),

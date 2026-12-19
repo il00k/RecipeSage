@@ -22,6 +22,46 @@
 
 <ion-content [fullscreen]="true" class="grouped-content">
   <div class="page-wrapper">
+    @if (onlineItemCount > 0) {
+      <div class="channel-filter-bar">
+        <ion-chip
+          [color]="channelFilter === 'all' ? 'primary' : undefined"
+          [outline]="channelFilter !== 'all'"
+          (click)="setChannelFilter('all')"
+        >
+          <ion-label>
+            {{
+              "pages.shoppingList.filter.all"
+                | translate: { count: activeItemCount }
+            }}
+          </ion-label>
+        </ion-chip>
+        <ion-chip
+          [color]="channelFilter === 'in-store' ? 'primary' : undefined"
+          [outline]="channelFilter !== 'in-store'"
+          (click)="setChannelFilter('in-store')"
+        >
+          <ion-label>
+            {{
+              "pages.shoppingList.filter.inStore"
+                | translate: { count: inStoreItemCount }
+            }}
+          </ion-label>
+        </ion-chip>
+        <ion-chip
+          [color]="channelFilter === 'online' ? 'tertiary' : undefined"
+          [outline]="channelFilter !== 'online'"
+          (click)="setChannelFilter('online')"
+        >
+          <ion-label>
+            {{
+              "pages.shoppingList.filter.online"
+                | translate: { count: onlineItemCount }
+            }}
+          </ion-label>
+        </ion-chip>
+      </div>
+    }
     <div>
       @if (
         preferences[preferenceKeys.GroupCategories] &&
@@ -178,8 +218,10 @@
                         preferences[preferenceKeys.PreferDelete]
                       "
                       [otherShoppingLists]="otherShoppingLists()"
-                      [productUrl]="getProductUrl(item.title)"
-                      [storeLabel]="getStoreLabel(item.title)"
+                      [productUrl]="getProductUrl(item)"
+                      [storeLabel]="getStoreLabel(item)"
+                      [buyOnline]="getBuyOnline(item)"
+                      [recipeNote]="item.recipeNote || undefined"
                       (completeToggle)="completeItems([item], true)"
                       (recategorize)="recategorizeItems([item], $event)"
                       (titleUpdate)="retitleItems([item], $event)"
@@ -224,8 +266,10 @@
                 "
                 [hideDeleteOption]="preferences[preferenceKeys.PreferDelete]"
                 [otherShoppingLists]="otherShoppingLists()"
-                [productUrl]="getProductUrl(item.title)"
-                [storeLabel]="getStoreLabel(item.title)"
+                [productUrl]="getProductUrl(item)"
+                [storeLabel]="getStoreLabel(item)"
+                [buyOnline]="getBuyOnline(item)"
+                [recipeNote]="item.recipeNote || undefined"
                 (completeToggle)="completeItems([item], true)"
                 (recategorize)="recategorizeItems([item], $event)"
                 (titleUpdate)="retitleItems([item], $event)"
@@ -362,8 +406,10 @@
               [hideDeleteOption]="true"
               [hideRecategorizeOptions]="true"
               [otherShoppingLists]="otherShoppingLists()"
-              [productUrl]="getProductUrl(item.title)"
-              [storeLabel]="getStoreLabel(item.title)"
+              [productUrl]="getProductUrl(item)"
+              [storeLabel]="getStoreLabel(item)"
+              [buyOnline]="getBuyOnline(item)"
+              [recipeNote]="item.recipeNote || undefined"
               (completeToggle)="completeItems([item], false)"
               (recategorize)="recategorizeItems([item], $event)"
               (titleUpdate)="retitleItems([item], $event)"

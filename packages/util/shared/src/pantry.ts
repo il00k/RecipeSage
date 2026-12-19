@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { stripIngredient } from "./parsers";
+import {
+  INGREDIENT_DENSITIES,
+  REFERENCE_VOLUME_ML,
+} from "./measurementConversion/ingredientDensities";
 
 export const PRODUCT_TITLE_LENGTH_LIMIT = 255;
+export const PRODUCT_ALIASES_LENGTH_LIMIT = 1000;
 export const PRODUCT_QUANTITY_LENGTH_LIMIT = 100;
 export const PRODUCT_UNIT_LENGTH_LIMIT = 100;
+export const PRODUCT_PACKAGE_SIZE_LENGTH_LIMIT = 64;
+export const PRODUCT_PACKAGE_UNIT_LENGTH_LIMIT = 64;
 export const PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT = 255;
 export const PRODUCT_STORE_LENGTH_LIMIT = 255;
 export const PRODUCT_PRICE_LENGTH_LIMIT = 64;
@@ -108,73 +115,532 @@ export interface PantryMatchCandidate {
   id: string;
   title: string;
   normalizedKey: string;
+  aliases?: string;
+  categoryTitle?: string | null;
   inStock: boolean;
   lowStock: boolean;
+  isStaple?: boolean;
+  frequentlyUsed?: boolean;
+  buyOnline?: boolean;
+  store?: string;
+  price?: string;
+  productUrl?: string;
   quantity: string;
   unit: string;
+  packageSize?: string;
+  packageUnit?: string;
   storageLocation: string;
 }
 
-export const matchIngredientToPantry = <T extends PantryMatchCandidate>(
+export const parseProductAliases = (aliases?: string | null): string[] => {
+  if (!aliases) return [];
+  return aliases
+    .split(/[,;\n]+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+};
+
+const scorePhraseAgainstIngredient = (
+  phrase: string,
+  normalizedStripped: string,
+  ingredientTokenSet: Set<string>,
+  ingredientTokenJoined: string,
+): number => {
+  const normalizedPhrase = normalizeProductKey(phrase);
+  if (!normalizedPhrase) return -1;
+
+  // 1. Exact normalized match
+  if (normalizedPhrase === normalizedStripped) {
+    return 100_000 + normalizedPhrase.length;
+  }
+
+  const phraseTokens = tokenizeForMatching(phrase);
+  if (phraseTokens.length === 0) return -1;
+
+  // 2. Exact singularized token sequence match
+  if (phraseTokens.join(" ") === ingredientTokenJoined) {
+    return 50_000 + phraseTokens.length * 1000 + phrase.length;
+  }
+
+  // 3. Phrase tokens are a whole-word subset of the ingredient tokens
+  if (phraseTokens.length === 1 && phraseTokens[0].length < 2) return -1;
+  const allTokensMatch = phraseTokens.every((token) =>
+    ingredientTokenSet.has(token),
+  );
+  if (!allTokensMatch) return -1;
+
+  return phraseTokens.length * 1000 + phrase.length;
+};
+
+export const matchIngredientToCatalog = <T extends PantryMatchCandidate>(
   ingredientText: string,
   products: T[],
 ): T | undefined => {
-  const inStockProducts = products.filter((product) => product.inStock);
-  if (inStockProducts.length === 0) return undefined;
+  if (products.length === 0) return undefined;
 
   const stripped = stripIngredient(ingredientText).trim();
   const normalizedStripped = normalizeProductKey(stripped || ingredientText);
   if (!normalizedStripped) return undefined;
-
-  // 1. Exact normalized key match
-  for (const product of inStockProducts) {
-    if (product.normalizedKey === normalizedStripped) {
-      return product;
-    }
-  }
 
   const ingredientTokens = tokenizeForMatching(stripped || ingredientText);
   if (ingredientTokens.length === 0) return undefined;
   const ingredientTokenSet = new Set(ingredientTokens);
   const ingredientTokenJoined = ingredientTokens.join(" ");
 
-  // 2. Exact token-sequence match (handles pluralization/punctuation)
-  for (const product of inStockProducts) {
-    const productTokens = tokenizeForMatching(product.title);
-    if (
-      productTokens.length > 0 &&
-      productTokens.join(" ") === ingredientTokenJoined
-    ) {
-      return product;
-    }
-  }
-
-  // 3. Pantry product tokens are a whole-word subset of the ingredient tokens
-  // Prefer the most specific (most tokens, then longest title) match
   let bestMatch: T | undefined;
   let bestScore = -1;
 
-  for (const product of inStockProducts) {
-    const productTokens = tokenizeForMatching(product.title);
-    if (productTokens.length === 0) continue;
+  for (const product of products) {
+    const phrases = [product.title, ...parseProductAliases(product.aliases)];
+    let productBest = -1;
+    for (const phrase of phrases) {
+      const score = scorePhraseAgainstIngredient(
+        phrase,
+        normalizedStripped,
+        ingredientTokenSet,
+        ingredientTokenJoined,
+      );
+      if (score > productBest) productBest = score;
+    }
 
-    // Require every product token to appear in the ingredient
-    const allTokensMatch = productTokens.every((token) =>
-      ingredientTokenSet.has(token),
-    );
-    if (!allTokensMatch) continue;
+    if (productBest < 0) continue;
 
-    // Avoid single-character accidental matches
-    if (productTokens.length === 1 && productTokens[0].length < 2) continue;
-
-    const score = productTokens.length * 1000 + product.title.length;
-    if (score > bestScore) {
-      bestScore = score;
+    // Slight tie-breaker preferring in-stock products over out-of-stock on equal match specificity
+    const adjustedScore = productBest + (product.inStock ? 0.5 : 0);
+    if (adjustedScore > bestScore) {
+      bestScore = adjustedScore;
       bestMatch = product;
     }
   }
 
   return bestMatch;
+};
+
+export const matchIngredientToPantry = <T extends PantryMatchCandidate>(
+  ingredientText: string,
+  products: T[],
+): T | undefined =>
+  matchIngredientToCatalog(
+    ingredientText,
+    products.filter((product) => product.inStock),
+  );
+
+type MeasurementDimension = "volume" | "weight" | "count";
+
+interface CanonicalMeasurement {
+  dimension: MeasurementDimension;
+  /** ml for volume, g for weight, scalar count for count */
+  value: number;
+}
+
+const VOLUME_TO_ML: Record<string, number> = {
+  ml: 1,
+  milliliter: 1,
+  milliliters: 1,
+  millilitre: 1,
+  millilitres: 1,
+  l: 1000,
+  liter: 1000,
+  liters: 1000,
+  litre: 1000,
+  litres: 1000,
+  dl: 100,
+  tsp: 4.92892,
+  teaspoon: 4.92892,
+  teaspoons: 4.92892,
+  tbsp: 14.7868,
+  tbs: 14.7868,
+  tablespoon: 14.7868,
+  tablespoons: 14.7868,
+  "fl oz": 29.5735,
+  floz: 29.5735,
+  "fluid ounce": 29.5735,
+  "fluid ounces": 29.5735,
+  cup: 236.588,
+  cups: 236.588,
+  c: 236.588,
+  pint: 473.176,
+  pints: 473.176,
+  pt: 473.176,
+  quart: 946.353,
+  quarts: 946.353,
+  qt: 946.353,
+  gallon: 3785.41,
+  gallons: 3785.41,
+  gal: 3785.41,
+};
+
+const WEIGHT_TO_G: Record<string, number> = {
+  mg: 0.001,
+  milligram: 0.001,
+  milligrams: 0.001,
+  g: 1,
+  gram: 1,
+  grams: 1,
+  kg: 1000,
+  kilogram: 1000,
+  kilograms: 1000,
+  oz: 28.3495,
+  ounce: 28.3495,
+  ounces: 28.3495,
+  lb: 453.592,
+  lbs: 453.592,
+  pound: 453.592,
+  pounds: 453.592,
+};
+
+const COUNT_UNIT_WORDS = new Set([
+  "",
+  "each",
+  "ea",
+  "whole",
+  "piece",
+  "pieces",
+  "pc",
+  "pcs",
+  "large",
+  "medium",
+  "small",
+  "extra-large",
+  "clove",
+  "cloves",
+  "slice",
+  "slices",
+  "head",
+  "heads",
+  "bunch",
+  "bunches",
+  "stalk",
+  "stalks",
+  "sprig",
+  "sprigs",
+]);
+
+const UNICODE_FRACTIONS: Record<string, string> = {
+  "½": " 1/2",
+  "⅓": " 1/3",
+  "⅔": " 2/3",
+  "¼": " 1/4",
+  "¾": " 3/4",
+  "⅕": " 1/5",
+  "⅖": " 2/5",
+  "⅗": " 3/5",
+  "⅘": " 4/5",
+  "⅙": " 1/6",
+  "⅚": " 5/6",
+  "⅛": " 1/8",
+  "⅜": " 3/8",
+  "⅝": " 5/8",
+  "⅞": " 7/8",
+};
+
+const parseNumericAmount = (raw: string): number | null => {
+  let cleaned = raw.trim();
+  for (const [glyph, rep] of Object.entries(UNICODE_FRACTIONS)) {
+    cleaned = cleaned.replaceAll(glyph, rep);
+  }
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
+  if (!cleaned) return null;
+
+  // Handle range like "2-3" or "2 to 3" -> take upper bound so we don't underestimate need
+  const rangeMatch = /^([\d./\s]+)\s*(?:-|–|—|to)\s*([\d./\s]+)$/i.exec(
+    cleaned,
+  );
+  if (rangeMatch) {
+    const hi = parseNumericAmount(rangeMatch[2]);
+    if (hi !== null) return hi;
+  }
+
+  // Mixed number: "1 1/2"
+  const mixedMatch = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(cleaned);
+  if (mixedMatch) {
+    const denom = Number(mixedMatch[3]);
+    if (denom > 0) return Number(mixedMatch[1]) + Number(mixedMatch[2]) / denom;
+  }
+
+  // Simple fraction: "1/2"
+  const fracMatch = /^(\d+)\s*\/\s*(\d+)$/.exec(cleaned);
+  if (fracMatch) {
+    const denom = Number(fracMatch[2]);
+    if (denom > 0) return Number(fracMatch[1]) / denom;
+  }
+
+  // Decimal/integer
+  const num = Number(cleaned);
+  if (Number.isFinite(num) && num > 0) return num;
+  return null;
+};
+
+const toCanonicalMeasurement = (
+  amount: number,
+  rawUnit: string,
+  ingredientContext: string,
+): CanonicalMeasurement | null => {
+  const unitKey = rawUnit.trim().toLowerCase().replace(/\.$/, "");
+  if (unitKey === "stick" || unitKey === "sticks") {
+    if (ingredientContext.toLowerCase().includes("butter")) {
+      return { dimension: "weight", value: amount * 113.398 };
+    }
+  }
+  if (VOLUME_TO_ML[unitKey] !== undefined) {
+    return { dimension: "volume", value: amount * VOLUME_TO_ML[unitKey] };
+  }
+  if (WEIGHT_TO_G[unitKey] !== undefined) {
+    return { dimension: "weight", value: amount * WEIGHT_TO_G[unitKey] };
+  }
+  if (COUNT_UNIT_WORDS.has(unitKey)) {
+    return { dimension: "count", value: amount };
+  }
+  return null;
+};
+
+export const extractLeadingIngredientAmount = (
+  ingredientText: string,
+): {
+  amountText: string;
+  measurement: CanonicalMeasurement | null;
+} => {
+  let normalized = ingredientText.trim();
+  for (const [glyph, rep] of Object.entries(UNICODE_FRACTIONS)) {
+    normalized = normalized.replaceAll(glyph, rep);
+  }
+  normalized = normalized.replace(/\s+/g, " ").trim();
+
+  const amountPattern =
+    /^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?(?:\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?)?)\s*(?:(fl\.?\s*oz\.?|fluid\s+ounces?|milliliters?|millilitres?|ml|liters?|litres?|l|teaspoons?|tsp\.?|tablespoons?|tbsp\.?|tbs\.?|cups?|c\.?|pints?|pt\.?|quarts?|qt\.?|gallons?|gal\.?|milligrams?|mg|grams?|g|kilograms?|kg|ounces?|oz\.?|pounds?|lbs?\.?|lb\.?|sticks?|cans?|bottles?|jars?|bags?|boxes?|packages?|pkgs?|cloves?|slices?|bunches?|heads?|stalks?|sprigs?|pieces?|each)\b)?/i;
+
+  const match = amountPattern.exec(normalized);
+  if (!match) {
+    return { amountText: "", measurement: null };
+  }
+
+  const rawNum = match[1].trim();
+  const rawUnit = (match[2] ?? "").trim();
+  const parsed = parseNumericAmount(rawNum);
+  const amountText = [rawNum, rawUnit].filter(Boolean).join(" ").trim();
+
+  if (parsed === null) {
+    return { amountText, measurement: null };
+  }
+
+  const measurement = toCanonicalMeasurement(
+    parsed,
+    rawUnit,
+    ingredientText,
+  );
+  return { amountText, measurement };
+};
+
+const camelKeyToWords = (key: string): string =>
+  key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .trim();
+
+const lookupGramsPerMl = (text: string): number | null => {
+  const normalizedTokens = new Set(tokenizeForMatching(text));
+  if (normalizedTokens.size === 0) return null;
+
+  let bestDensity: number | null = null;
+  let bestScore = 0;
+
+  for (const entry of INGREDIENT_DENSITIES) {
+    const refMl = REFERENCE_VOLUME_ML[entry.reference];
+    if (!refMl || refMl <= 0) continue;
+
+    const words = camelKeyToWords(entry.key);
+    const keyTokens = tokenizeForMatching(words);
+    if (keyTokens.length === 0) continue;
+
+    if (keyTokens.every((t) => normalizedTokens.has(t))) {
+      const score = keyTokens.length * 100 + words.length;
+      if (score > bestScore) {
+        bestScore = score;
+        bestDensity = entry.grams / refMl;
+      }
+    }
+  }
+  return bestDensity;
+};
+
+const getProductOnHandMeasurement = (
+  product: PantryMatchCandidate,
+): CanonicalMeasurement | null => {
+  const qty = parseNumericAmount(product.quantity);
+  const pkgSize = parseNumericAmount(product.packageSize ?? "");
+  const pkgUnit = (product.packageUnit ?? "").trim();
+
+  if (pkgSize !== null && pkgUnit) {
+    const multiplier = qty !== null ? qty : 1;
+    const perPkg = toCanonicalMeasurement(
+      pkgSize * multiplier,
+      pkgUnit,
+      product.title,
+    );
+    if (perPkg) return perPkg;
+  }
+
+  if (qty === null) return null;
+  return toCanonicalMeasurement(qty, product.unit, product.title);
+};
+
+export type IngredientCatalogStatus =
+  | "pantry_enough"
+  | "pantry_check"
+  | "pantry_short"
+  | "buy_online"
+  | "in_inventory"
+  | "unmatched";
+
+export interface IngredientCatalogEvaluation<
+  T extends PantryMatchCandidate = PantryMatchCandidate,
+> {
+  status: IngredientCatalogStatus;
+  product?: T;
+  /** Whether the checkbox should be checked by default when adding to a Shopping List */
+  recommendedChecked: boolean;
+  /** Whether we should default to adding the catalog Product title instead of the raw recipe line */
+  preferProductTitle: boolean;
+  /** Extracted recipe amount, e.g. "2 tsp" or "1 1/2 cups" */
+  neededAmountText: string;
+  /** Formatted on-hand summary, e.g. "5 lb" or "1 bottle (750 ml)" */
+  haveSummary: string;
+}
+
+export const formatProductPackageSummary = (product: {
+  quantity: string;
+  unit: string;
+  packageSize?: string;
+  packageUnit?: string;
+}): string => {
+  const base = formatProductStockSummary(product);
+  const pkg = [product.packageSize?.trim(), product.packageUnit?.trim()]
+    .filter(Boolean)
+    .join(" ");
+  if (base && pkg) return `${base} (${pkg})`;
+  return base || pkg;
+};
+
+export const evaluateIngredientAgainstCatalog = <
+  T extends PantryMatchCandidate,
+>(
+  ingredientText: string,
+  products: T[],
+): IngredientCatalogEvaluation<T> => {
+  const { amountText: neededAmountText, measurement: neededMeasurement } =
+    extractLeadingIngredientAmount(ingredientText);
+
+  const product = matchIngredientToCatalog(ingredientText, products);
+  if (!product) {
+    return {
+      status: "unmatched",
+      recommendedChecked: true,
+      preferProductTitle: false,
+      neededAmountText,
+      haveSummary: "",
+    };
+  }
+
+  const haveSummary = formatProductPackageSummary(product);
+
+  if (!product.inStock) {
+    return {
+      status: product.buyOnline ? "buy_online" : "in_inventory",
+      product,
+      recommendedChecked: true,
+      preferProductTitle: true,
+      neededAmountText,
+      haveSummary,
+    };
+  }
+
+  // Product IS in stock in Pantry
+  if (product.lowStock) {
+    return {
+      status: "pantry_short",
+      product,
+      recommendedChecked: true,
+      preferProductTitle: true,
+      neededAmountText,
+      haveSummary,
+    };
+  }
+
+  // Compare needed vs on-hand if both are measurable
+  const haveMeasurement = getProductOnHandMeasurement(product);
+  let comparison: "enough" | "short" | "unknown" = "unknown";
+
+  if (neededMeasurement && haveMeasurement) {
+    if (neededMeasurement.dimension === haveMeasurement.dimension) {
+      comparison =
+        haveMeasurement.value >= neededMeasurement.value * 0.99
+          ? "enough"
+          : "short";
+    } else if (
+      (neededMeasurement.dimension === "volume" &&
+        haveMeasurement.dimension === "weight") ||
+      (neededMeasurement.dimension === "weight" &&
+        haveMeasurement.dimension === "volume")
+    ) {
+      const density = lookupGramsPerMl(`${ingredientText} ${product.title}`);
+      if (density !== null) {
+        const neededGrams =
+          neededMeasurement.dimension === "weight"
+            ? neededMeasurement.value
+            : neededMeasurement.value * density;
+        const haveGrams =
+          haveMeasurement.dimension === "weight"
+            ? haveMeasurement.value
+            : haveMeasurement.value * density;
+        comparison = haveGrams >= neededGrams * 0.95 ? "enough" : "short";
+      }
+    }
+  }
+
+  if (comparison === "short") {
+    return {
+      status: "pantry_short",
+      product,
+      recommendedChecked: true,
+      preferProductTitle: true,
+      neededAmountText,
+      haveSummary,
+    };
+  }
+
+  // Frequently used household items ALWAYS prompt to check stock
+  if (product.frequentlyUsed) {
+    return {
+      status: "pantry_check",
+      product,
+      recommendedChecked: false,
+      preferProductTitle: true,
+      neededAmountText,
+      haveSummary,
+    };
+  }
+
+  // Fallback: non-online common items with unverified quantities prompt to check;
+  // specialty Buy Online items (or mathematically confirmed quantities) say "In Pantry"
+  if (comparison === "unknown" && !product.buyOnline) {
+    return {
+      status: "pantry_check",
+      product,
+      recommendedChecked: false,
+      preferProductTitle: true,
+      neededAmountText,
+      haveSummary,
+    };
+  }
+
+  return {
+    status: "pantry_enough",
+    product,
+    recommendedChecked: false,
+    preferProductTitle: true,
+    neededAmountText,
+    haveSummary,
+  };
 };
 
 const toLocalMidnightMs = (date: Date | string): number | null => {
@@ -223,6 +689,7 @@ export const getProductExpiryStatus = (
 
 export const createProductInput = z.object({
   title: z.string().trim().min(1).max(PRODUCT_TITLE_LENGTH_LIMIT),
+  aliases: z.string().trim().max(PRODUCT_ALIASES_LENGTH_LIMIT).optional(),
   categoryTitle: z.string().trim().max(255).nullable().optional(),
   storageLocation: z
     .string()
@@ -232,8 +699,19 @@ export const createProductInput = z.object({
   inStock: z.boolean().optional(),
   quantity: z.string().trim().max(PRODUCT_QUANTITY_LENGTH_LIMIT).optional(),
   unit: z.string().trim().max(PRODUCT_UNIT_LENGTH_LIMIT).optional(),
+  packageSize: z
+    .string()
+    .trim()
+    .max(PRODUCT_PACKAGE_SIZE_LENGTH_LIMIT)
+    .optional(),
+  packageUnit: z
+    .string()
+    .trim()
+    .max(PRODUCT_PACKAGE_UNIT_LENGTH_LIMIT)
+    .optional(),
   lowStock: z.boolean().optional(),
   isStaple: z.boolean().optional(),
+  frequentlyUsed: z.boolean().optional(),
   buyOnline: z.boolean().optional(),
   store: z.string().trim().max(PRODUCT_STORE_LENGTH_LIMIT).optional(),
   price: z.string().trim().max(PRODUCT_PRICE_LENGTH_LIMIT).optional(),
@@ -253,6 +731,7 @@ export const createProductsInput = z.object({
 export const updateProductInput = z.object({
   id: z.uuid(),
   title: z.string().trim().min(1).max(PRODUCT_TITLE_LENGTH_LIMIT).optional(),
+  aliases: z.string().trim().max(PRODUCT_ALIASES_LENGTH_LIMIT).optional(),
   categoryTitle: z.string().trim().max(255).nullable().optional(),
   storageLocation: z
     .string()
@@ -262,8 +741,19 @@ export const updateProductInput = z.object({
   inStock: z.boolean().optional(),
   quantity: z.string().trim().max(PRODUCT_QUANTITY_LENGTH_LIMIT).optional(),
   unit: z.string().trim().max(PRODUCT_UNIT_LENGTH_LIMIT).optional(),
+  packageSize: z
+    .string()
+    .trim()
+    .max(PRODUCT_PACKAGE_SIZE_LENGTH_LIMIT)
+    .optional(),
+  packageUnit: z
+    .string()
+    .trim()
+    .max(PRODUCT_PACKAGE_UNIT_LENGTH_LIMIT)
+    .optional(),
   lowStock: z.boolean().optional(),
   isStaple: z.boolean().optional(),
+  frequentlyUsed: z.boolean().optional(),
   buyOnline: z.boolean().optional(),
   store: z.string().trim().max(PRODUCT_STORE_LENGTH_LIMIT).optional(),
   price: z.string().trim().max(PRODUCT_PRICE_LENGTH_LIMIT).optional(),
@@ -290,6 +780,7 @@ export const restockFromShoppingListInput = z.object({
       z.object({
         title: z.string().trim().min(1).max(PRODUCT_TITLE_LENGTH_LIMIT),
         categoryTitle: z.string().trim().max(255).nullable().optional(),
+        productId: z.uuid().nullable().optional(),
       }),
     )
     .min(1)
@@ -328,13 +819,17 @@ export type MarkdownHeadingMode = "auto" | "location" | "aisle" | "ignore";
 
 export interface ParsedMarkdownProduct {
   title: string;
+  aliases?: string;
   categoryTitle?: string;
   storageLocation: string;
   inStock: boolean;
   quantity: string;
   unit: string;
+  packageSize?: string;
+  packageUnit?: string;
   lowStock: boolean;
   isStaple: boolean;
+  frequentlyUsed?: boolean;
   buyOnline?: boolean;
   store?: string;
   price?: string;
@@ -783,13 +1278,17 @@ export const parseProductsFromMarkdown = (
 
 export const PRODUCTS_CSV_HEADERS = [
   "title",
+  "aliases",
   "quantity",
   "unit",
+  "packageSize",
+  "packageUnit",
   "storageLocation",
   "aisle",
   "inStock",
   "lowStock",
   "isStaple",
+  "frequentlyUsed",
   "buyOnline",
   "store",
   "price",
@@ -809,12 +1308,16 @@ export const generateProductsCsvTemplate = (): string => {
   const sampleRows = [
     [
       "Olive Oil",
+      "extra virgin olive oil, evoo",
       "1",
       "bottle",
+      "750",
+      "ml",
       "Pantry",
       "Condiments",
       "yes",
       "no",
+      "yes",
       "yes",
       "no",
       "Costco",
@@ -825,12 +1328,16 @@ export const generateProductsCsvTemplate = (): string => {
     ],
     [
       "Whole Milk",
+      "milk",
       "1",
       "gallon",
+      "",
+      "",
       "Fridge",
       "Dairy",
       "yes",
       "no",
+      "yes",
       "yes",
       "no",
       "",
@@ -840,14 +1347,18 @@ export const generateProductsCsvTemplate = (): string => {
       "",
     ],
     [
-      "Smoked Paprika",
+      "Burlap & Barrel Smoked Pimenton",
+      "smoked paprika, paprika",
       "1",
       "jar",
+      "50",
+      "g",
       "Spice Rack",
       "Spices",
       "no",
       "no",
       "yes",
+      "no",
       "yes",
       "Burlap & Barrel",
       "$9.99",
@@ -889,13 +1400,17 @@ const formatDateOnlyForCsv = (date: Date | string | null | undefined): string =>
 
 export interface SerializableCsvProduct {
   title: string;
+  aliases?: string;
   quantity: string;
   unit: string;
+  packageSize?: string;
+  packageUnit?: string;
   storageLocation: string;
   categoryTitle: string | null;
   inStock: boolean;
   lowStock: boolean;
   isStaple: boolean;
+  frequentlyUsed?: boolean;
   buyOnline: boolean;
   store: string;
   price: string;
@@ -910,13 +1425,17 @@ export const serializeProductsToCsv = (
   const rows = products.map((p) =>
     [
       p.title,
+      p.aliases ?? "",
       p.quantity,
       p.unit,
+      p.packageSize ?? "",
+      p.packageUnit ?? "",
       p.storageLocation,
       formatCategoryForCsv(p.categoryTitle),
       p.inStock ? "yes" : "no",
       p.lowStock ? "yes" : "no",
       p.isStaple ? "yes" : "no",
+      p.frequentlyUsed ? "yes" : "no",
       p.buyOnline ? "yes" : "no",
       p.store,
       p.price,
@@ -1010,13 +1529,17 @@ export const parseProductsFromCsv = (
     );
 
   const titleCol = findCol(["title", "product", "item", "name", "ingredient"]);
+  const aliasesCol = findCol(["aliases", "alias", "keywords", "matchkeywords"]);
   const qtyCol = findCol(["quantity", "qty", "amount", "count"]);
   const unitCol = findCol(["unit", "units", "size"]);
+  const pkgSizeCol = findCol(["packagesize", "pkgsize"]);
+  const pkgUnitCol = findCol(["packageunit", "pkgunit"]);
   const locCol = findCol(["storagelocation", "location", "storage", "where"]);
   const aisleCol = findCol(["aisle", "category", "section", "department"]);
   const stockCol = findCol(["instock", "onhand", "stock", "status", "have"]);
   const lowCol = findCol(["lowstock", "runninglow", "low"]);
   const stapleCol = findCol(["isstaple", "staple", "essential"]);
+  const freqCol = findCol(["frequentlyused", "frequent", "checkstock"]);
   const onlineCol = findCol(["buyonline", "online"]);
   const storeCol = findCol(["store", "vendor", "shop", "merchant", "brand"]);
   const priceCol = findCol(["price", "cost"]);
@@ -1108,15 +1631,31 @@ export const parseProductsFromCsv = (
       .trim()
       .slice(0, PRODUCT_NOTES_LENGTH_LIMIT);
 
+    const aliases = (aliasesCol >= 0 ? (cells[aliasesCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_ALIASES_LENGTH_LIMIT);
+    const packageSize = (pkgSizeCol >= 0 ? (cells[pkgSizeCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_PACKAGE_SIZE_LENGTH_LIMIT);
+    const packageUnit = (pkgUnitCol >= 0 ? (cells[pkgUnitCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_PACKAGE_UNIT_LENGTH_LIMIT);
+    const frequentlyUsed =
+      freqCol >= 0 ? parseTruthyCell(cells[freqCol] ?? "") : false;
+
     const item: ParsedMarkdownProduct = {
       title,
+      aliases,
       categoryTitle,
       storageLocation,
       inStock,
       quantity: quantity.slice(0, PRODUCT_QUANTITY_LENGTH_LIMIT),
       unit: unit.slice(0, PRODUCT_UNIT_LENGTH_LIMIT),
+      packageSize,
+      packageUnit,
       lowStock,
       isStaple,
+      frequentlyUsed,
       buyOnline,
       store,
       price,

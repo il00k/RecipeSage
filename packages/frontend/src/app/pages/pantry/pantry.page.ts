@@ -59,7 +59,7 @@ import {
 import type { ProductSummary, ShoppingListSummary } from "@recipesage/prisma";
 import {
   adjustProductQuantity,
-  formatProductStockSummary,
+  formatProductPackageSummary,
   getProductExpiryStatus,
   getShoppingListCategoryI18nKey,
   isNumericProductQuantity,
@@ -256,6 +256,7 @@ export class PantryPage {
         const aisleLabel = this.parseCategoryTitle(p.categoryTitle).toLowerCase();
         return (
           p.title.toLowerCase().includes(query) ||
+          p.aliases.toLowerCase().includes(query) ||
           p.storageLocation.toLowerCase().includes(query) ||
           p.store.toLowerCase().includes(query) ||
           p.price.toLowerCase().includes(query) ||
@@ -419,7 +420,7 @@ export class PantryPage {
   }
 
   formatStockSummary(product: ProductSummary): string {
-    return formatProductStockSummary(product);
+    return formatProductPackageSummary(product);
   }
 
   canStepQuantity(product: ProductSummary): boolean {
@@ -694,6 +695,7 @@ export class PantryPage {
           title: product.title,
           completed: false,
           recipeId: null,
+          productId: product.id,
           categoryTitle: product.categoryTitle || undefined,
         })),
       });

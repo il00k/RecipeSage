@@ -8,7 +8,10 @@ import {
 import { ModalController } from "@ionic/angular";
 import { TranslateService } from "@ngx-translate/core";
 import { SHARED_UI_IMPORTS } from "../../../providers/shared-ui.provider";
-import { SelectIngredientsComponent } from "../../../components/select-ingredients/select-ingredients.component";
+import {
+  SelectIngredientsComponent,
+  type SelectedShoppingIngredient,
+} from "../../../components/select-ingredients/select-ingredients.component";
 import { SelectRecipeComponent } from "../../../components/select-recipe/select-recipe.component";
 import { PreferencesService } from "../../../services/preferences.service";
 import { ServerActionsService } from "../../../services/server-actions.service";
@@ -105,7 +108,7 @@ export class NewShoppingListItemModalPage {
   itemsText = "";
 
   selectedRecipe: RecipeSummary | undefined;
-  selectedIngredients: ParsedIngredient[] = [];
+  selectedRecipeItems: SelectedShoppingIngredient[] = [];
 
   inventorySearch = signal("");
   inventoryFilter = signal<InventoryPickerFilter>("all");
@@ -185,7 +188,7 @@ export class NewShoppingListItemModalPage {
       this.selectedRecipe &&
       this.selectedRecipe.id
     ) {
-      return this.selectedIngredients.length > 0;
+      return this.selectedRecipeItems.length > 0;
     }
     if (this.inputType === "inventory") {
       return this.selectedProducts().length > 0;
@@ -201,22 +204,28 @@ export class NewShoppingListItemModalPage {
       title: string;
       completed: boolean;
       recipeId: string | null;
+      productId?: string | null;
+      recipeNote?: string;
       categoryTitle?: string;
     }[];
 
     if (this.inputType === "recipe") {
       if (!this.selectedRecipe) return;
 
-      items = this.selectedIngredients.map((ingredient) => ({
-        title: ingredient.plaintextContent.slice(0, this.titleMaxLength),
+      items = this.selectedRecipeItems.map((entry) => ({
+        title: entry.title.slice(0, this.titleMaxLength),
         completed: false,
         recipeId: this.selectedRecipe?.id || null,
+        productId: entry.productId ?? null,
+        recipeNote: entry.recipeNote || undefined,
+        categoryTitle: entry.categoryTitle || undefined,
       }));
     } else if (this.inputType === "inventory") {
       items = this.selectedProducts().map((product) => ({
         title: product.title.slice(0, this.titleMaxLength),
         completed: false,
         recipeId: null,
+        productId: product.id,
         categoryTitle: product.categoryTitle || undefined,
       }));
     } else {

@@ -10,12 +10,27 @@ export const shoppingListItemSummary = {
     id: true,
     shoppingListId: true,
     title: true,
+    recipeNote: true,
     completed: true,
     categoryTitle: true,
     createdAt: true,
     updatedAt: true,
     user: userPublic,
     recipeId: true,
+    productId: true,
+    product: {
+      select: {
+        id: true,
+        title: true,
+        buyOnline: true,
+        store: true,
+        price: true,
+        productUrl: true,
+        inStock: true,
+        lowStock: true,
+        storageLocation: true,
+      },
+    },
     recipe: {
       select: {
         id: true,
@@ -49,12 +64,27 @@ export const shoppingListItemSummarySchema = z.object({
   id: z.uuid(),
   shoppingListId: z.uuid(),
   title: z.string(),
+  recipeNote: z.string(),
   completed: z.boolean(),
   categoryTitle: z.string().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
   user: userPublicSchema,
   recipeId: z.uuid().nullable(),
+  productId: z.uuid().nullable(),
+  product: z
+    .object({
+      id: z.uuid(),
+      title: z.string(),
+      buyOnline: z.boolean(),
+      store: z.string(),
+      price: z.string(),
+      productUrl: z.string(),
+      inStock: z.boolean(),
+      lowStock: z.boolean(),
+      storageLocation: z.string(),
+    })
+    .nullable(),
   recipe: z
     .object({
       id: z.uuid(),

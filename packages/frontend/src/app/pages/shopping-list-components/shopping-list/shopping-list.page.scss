@@ -21,3 +21,10 @@ ion-list-header {
   max-width: var(--page-max-width);
   margin: 0 auto;
 }
+
+.channel-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 16px 0;
+}

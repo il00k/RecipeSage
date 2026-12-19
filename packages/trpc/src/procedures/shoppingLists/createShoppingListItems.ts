@@ -43,11 +43,38 @@ export const createShoppingListItems = authenticatedProcedure
       });
     }
 
+    const requestedProductIds = Array.from(
+      new Set(
+        input.items
+          .map((item) => item.productId)
+          .filter((id): id is string => typeof id === "string" && id.length > 0),
+      ),
+    );
+    const ownedProductIds = new Set(
+      requestedProductIds.length > 0
+        ? (
+            await prisma.product.findMany({
+              where: {
+                userId: ctx.session.userId,
+                id: { in: requestedProductIds },
+              },
+              select: { id: true },
+            })
+          ).map((p) => p.id)
+        : [],
+    );
+
     const autoCategories = await getShoppingListItemCategories(
       input.items.map((el) => el.title),
     );
     const itemsWithCategoryTitles = input.items.map((item, idx) => ({
-      ...item,
+      title: item.title,
+      recipeId: item.recipeId,
+      productId:
+        item.productId && ownedProductIds.has(item.productId)
+          ? item.productId
+          : null,
+      recipeNote: item.recipeNote ?? "",
       completed: item.completed ?? false,
       categoryTitle: item.categoryTitle ?? `::${autoCategories[idx]}`,
       userId: ctx.session.userId,

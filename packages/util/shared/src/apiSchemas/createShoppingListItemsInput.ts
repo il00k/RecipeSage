@@ -11,6 +11,8 @@ export const createShoppingListItemsInput = z.object({
       z.object({
         title: z.string().min(1).max(SHOPPING_LIST_ITEMS_TITLE_LENGTH_LIMIT),
         recipeId: z.uuid().nullable(),
+        productId: z.uuid().nullable().optional(),
+        recipeNote: z.string().trim().max(255).optional(),
         completed: z.boolean().optional(),
         categoryTitle: z.string().trim().min(1).optional(),
       }),

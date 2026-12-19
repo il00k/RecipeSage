@@ -99,13 +99,17 @@ export const createProducts = authenticatedProcedure
           userId: ctx.session.userId,
           title: entry.title,
           normalizedKey: entry.normalizedKey,
+          aliases: entry.aliases ?? "",
           categoryTitle,
           storageLocation: entry.storageLocation ?? "",
           inStock,
           quantity: entry.quantity ?? "",
           unit: entry.unit ?? "",
+          packageSize: entry.packageSize ?? "",
+          packageUnit: entry.packageUnit ?? "",
           lowStock: inStock ? (entry.lowStock ?? false) : false,
           isStaple: entry.isStaple ?? false,
+          frequentlyUsed: entry.frequentlyUsed ?? false,
           buyOnline: entry.buyOnline ?? Boolean(entry.productUrl?.trim()),
           store: entry.store ?? "",
           price: entry.price ?? "",
@@ -144,8 +148,20 @@ export const createProducts = authenticatedProcedure
       if (entry.unit && !existing.unit) {
         updateData.unit = entry.unit;
       }
+      if (entry.aliases && !existing.aliases) {
+        updateData.aliases = entry.aliases;
+      }
+      if (entry.packageSize && !existing.packageSize) {
+        updateData.packageSize = entry.packageSize;
+      }
+      if (entry.packageUnit && !existing.packageUnit) {
+        updateData.packageUnit = entry.packageUnit;
+      }
       if (entry.isStaple === true && !existing.isStaple) {
         updateData.isStaple = true;
+      }
+      if (entry.frequentlyUsed === true && !existing.frequentlyUsed) {
+        updateData.frequentlyUsed = true;
       }
       if (entry.buyOnline === true && !existing.buyOnline) {
         updateData.buyOnline = true;

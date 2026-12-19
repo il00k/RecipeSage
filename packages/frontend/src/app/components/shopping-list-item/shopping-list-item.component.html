@@ -43,11 +43,26 @@
     (ionChange)="onComplete()"
   >
     <div class="ion-checkbox-label ion-text-wrap" dir="auto">
-      <ingredient-text [text]="title"></ingredient-text>
-      @if (recipeTitle) {
+      <div class="item-title-line">
+        <ingredient-text [text]="title"></ingredient-text>
+        @if (buyOnline) {
+          <ion-badge color="tertiary" class="online-badge">
+            {{ "pages.pantry.badge.online" | translate }}
+          </ion-badge>
+        }
+      </div>
+      @if (recipeTitle || recipeNote) {
         <p>
-          {{ "components.shoppingListItem.recipe" | translate }}
-          <span>{{ recipeTitle }}</span>
+          @if (recipeTitle) {
+            {{ "components.shoppingListItem.recipe" | translate }}
+            <span>{{ recipeTitle }}</span>
+          }
+          @if (recipeTitle && recipeNote) {
+            <span> · </span>
+          }
+          @if (recipeNote) {
+            <span>{{ recipeNote }}</span>
+          }
         </p>
       }
       @if (createdAt) {

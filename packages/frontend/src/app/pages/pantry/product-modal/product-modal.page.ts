@@ -48,7 +48,10 @@ import {
 import type { ProductSummary } from "@recipesage/prisma";
 import {
   DEFAULT_STORAGE_LOCATIONS,
+  PRODUCT_ALIASES_LENGTH_LIMIT,
   PRODUCT_NOTES_LENGTH_LIMIT,
+  PRODUCT_PACKAGE_SIZE_LENGTH_LIMIT,
+  PRODUCT_PACKAGE_UNIT_LENGTH_LIMIT,
   PRODUCT_PRICE_LENGTH_LIMIT,
   PRODUCT_QUANTITY_LENGTH_LIMIT,
   PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT,
@@ -170,8 +173,11 @@ export class ProductModalPage implements OnInit {
   mode: ProductModalMode = "single";
 
   readonly titleMaxLength = PRODUCT_TITLE_LENGTH_LIMIT;
+  readonly aliasesMaxLength = PRODUCT_ALIASES_LENGTH_LIMIT;
   readonly quantityMaxLength = PRODUCT_QUANTITY_LENGTH_LIMIT;
   readonly unitMaxLength = PRODUCT_UNIT_LENGTH_LIMIT;
+  readonly packageSizeMaxLength = PRODUCT_PACKAGE_SIZE_LENGTH_LIMIT;
+  readonly packageUnitMaxLength = PRODUCT_PACKAGE_UNIT_LENGTH_LIMIT;
   readonly storageLocationMaxLength = PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT;
   readonly storeMaxLength = PRODUCT_STORE_LENGTH_LIMIT;
   readonly priceMaxLength = PRODUCT_PRICE_LENGTH_LIMIT;
@@ -181,13 +187,17 @@ export class ProductModalPage implements OnInit {
 
   // Single product fields
   title = "";
+  aliases = "";
   inStock = true;
   quantity = "";
   unit = "";
+  packageSize = "";
+  packageUnit = "";
   storageLocation = "";
   categoryValue = AUTO_CATEGORY_VALUE;
   lowStock = false;
   isStaple = false;
+  frequentlyUsed = false;
   buyOnline = false;
   store = "";
   price = "";
@@ -262,12 +272,16 @@ export class ProductModalPage implements OnInit {
 
     if (this.product) {
       this.title = this.product.title;
+      this.aliases = this.product.aliases;
       this.inStock = this.product.inStock;
       this.quantity = this.product.quantity;
       this.unit = this.product.unit;
+      this.packageSize = this.product.packageSize;
+      this.packageUnit = this.product.packageUnit;
       this.storageLocation = this.product.storageLocation;
       this.lowStock = this.product.lowStock;
       this.isStaple = this.product.isStaple;
+      this.frequentlyUsed = this.product.frequentlyUsed;
       this.buyOnline = this.product.buyOnline;
       this.store = this.product.store;
       this.price = this.product.price;
@@ -613,13 +627,17 @@ export class ProductModalPage implements OnInit {
       const response = await this.serverActionsService.products.createProducts({
         items: selected.map(({ item, inStock }) => ({
           title: item.title,
+          aliases: item.aliases ?? "",
           categoryTitle: item.categoryTitle,
           storageLocation: item.storageLocation,
           inStock,
           quantity: item.quantity,
           unit: item.unit,
+          packageSize: item.packageSize ?? "",
+          packageUnit: item.packageUnit ?? "",
           lowStock: inStock ? item.lowStock : false,
           isStaple: item.isStaple,
+          frequentlyUsed: item.frequentlyUsed ?? false,
           buyOnline: item.buyOnline ?? this.csvDefaultBuyOnline,
           store: item.store ?? "",
           price: item.price ?? "",
@@ -713,13 +731,17 @@ export class ProductModalPage implements OnInit {
         {
           id: this.product.id,
           title: trimmedTitle,
+          aliases: this.aliases.trim(),
           categoryTitle: categoryTitle ?? null,
           storageLocation: this.storageLocation.trim(),
           inStock: this.inStock,
           quantity: this.quantity.trim(),
           unit: this.unit.trim(),
+          packageSize: this.packageSize.trim(),
+          packageUnit: this.packageUnit.trim(),
           lowStock: this.inStock ? this.lowStock : false,
           isStaple: this.isStaple,
+          frequentlyUsed: this.frequentlyUsed,
           buyOnline: this.buyOnline,
           store: this.store.trim(),
           price: this.price.trim(),
@@ -750,13 +772,17 @@ export class ProductModalPage implements OnInit {
     const created = await this.serverActionsService.products.createProduct(
       {
         title: trimmedTitle,
+        aliases: this.aliases.trim(),
         categoryTitle,
         storageLocation: this.storageLocation.trim(),
         inStock: this.inStock,
         quantity: this.quantity.trim(),
         unit: this.unit.trim(),
+        packageSize: this.packageSize.trim(),
+        packageUnit: this.packageUnit.trim(),
         lowStock: this.inStock ? this.lowStock : false,
         isStaple: this.isStaple,
+        frequentlyUsed: this.frequentlyUsed,
         buyOnline: this.buyOnline,
         store: this.store.trim(),
         price: this.price.trim(),

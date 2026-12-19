@@ -19,7 +19,10 @@ import { LoadingService } from "../../../services/loading.service";
 import { UtilService } from "../../../services/util.service";
 import { NewShoppingListModalPage } from "../../shopping-list-components/new-shopping-list-modal/new-shopping-list-modal.page";
 import { SHARED_UI_IMPORTS } from "../../../providers/shared-ui.provider";
-import { SelectIngredientsComponent } from "../../../components/select-ingredients/select-ingredients.component";
+import {
+  SelectIngredientsComponent,
+  type SelectedShoppingIngredient,
+} from "../../../components/select-ingredients/select-ingredients.component";
 import type { UnitSystem } from "../../../modals/scale-recipe/scale-recipe.component";
 import { ServerActionsService } from "../../../services/server-actions.service";
 import type { RecipeSummary, ShoppingListSummary } from "@recipesage/prisma";
@@ -88,8 +91,8 @@ export class AddRecipeToShoppingListModalPage {
   recipes!: Pick<RecipeSummary, "id" | "title" | "ingredients">[];
   @Input() scale: string = "1";
   @Input() unitSystem: UnitSystem = "original";
-  selectedIngredientsByRecipe: { [key: string]: ParsedIngredient[] } = {};
-  selectedIngredients: ParsedIngredient[] = [];
+  selectedItemsByRecipe: { [key: string]: SelectedShoppingIngredient[] } = {};
+  selectedItems: SelectedShoppingIngredient[] = [];
 
   private shoppingListsQuery =
     this.serverActionsService.shoppingLists.getShoppingLists();
@@ -135,21 +138,19 @@ export class AddRecipeToShoppingListModalPage {
     );
   }
 
-  selectedIngredientsChange(
+  selectedItemsChange(
     recipeId: string,
-    selectedIngredients: ParsedIngredient[],
+    selectedItems: SelectedShoppingIngredient[],
   ) {
-    this.selectedIngredientsByRecipe[recipeId] = selectedIngredients;
+    this.selectedItemsByRecipe[recipeId] = selectedItems;
 
-    this.selectedIngredients = Object.values(
-      this.selectedIngredientsByRecipe,
-    ).flat();
+    this.selectedItems = Object.values(this.selectedItemsByRecipe).flat();
   }
 
   isFormValid() {
     if (!this.destinationShoppingList) return false;
 
-    return this.selectedIngredients && this.selectedIngredients.length > 0;
+    return this.selectedItems && this.selectedItems.length > 0;
   }
 
   async save() {
@@ -161,13 +162,18 @@ export class AddRecipeToShoppingListModalPage {
 
     this.saveLastUsedShoppingList();
 
-    const items = Object.entries(this.selectedIngredientsByRecipe)
-      .map(([recipeId, ingredients]) =>
-        (ingredients as ParsedIngredient[]).map((ingredient) => ({
-          title: ingredient.plaintextContent
+    const items = Object.entries(this.selectedItemsByRecipe)
+      .map(([recipeId, selectedItems]) =>
+        selectedItems.map((entry) => ({
+          title: entry.title
             .trim()
             .slice(0, SHOPPING_LIST_ITEMS_TITLE_LENGTH_LIMIT),
           recipeId,
+          ...(entry.productId ? { productId: entry.productId } : {}),
+          ...(entry.recipeNote ? { recipeNote: entry.recipeNote } : {}),
+          ...(entry.categoryTitle
+            ? { categoryTitle: entry.categoryTitle }
+            : {}),
         })),
       )
       .flat()

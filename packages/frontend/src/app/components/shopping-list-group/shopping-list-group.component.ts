@@ -65,7 +65,16 @@ export class ShoppingListGroupComponent {
   @Input({
     required: false,
   })
-  getMatchedProduct?: (title: string) => ProductSummary | undefined;
+  getMatchedProduct?: (
+    item: ShoppingListItemSummary,
+  ) =>
+    | {
+        buyOnline: boolean;
+        store: string;
+        price: string;
+        productUrl: string;
+      }
+    | undefined;
   @Output() completeToggle = new EventEmitter<ShoppingListItemSummary[]>();
   @Output() recategorize = new EventEmitter<
     [ShoppingListItemSummary[], string]
@@ -86,12 +95,16 @@ export class ShoppingListGroupComponent {
     addIcons({ chevronDown, chevronForward });
   }
 
-  getProductUrl(title: string): string | undefined {
-    return this.getMatchedProduct?.(title)?.productUrl || undefined;
+  getProductUrl(item: ShoppingListItemSummary): string | undefined {
+    return this.getMatchedProduct?.(item)?.productUrl || undefined;
   }
 
-  getStoreLabel(title: string): string | undefined {
-    const p = this.getMatchedProduct?.(title);
+  getBuyOnline(item: ShoppingListItemSummary): boolean {
+    return !!this.getMatchedProduct?.(item)?.buyOnline;
+  }
+
+  getStoreLabel(item: ShoppingListItemSummary): string | undefined {
+    const p = this.getMatchedProduct?.(item);
     if (!p) return undefined;
     const parts = [p.store, p.price].filter(Boolean);
     return parts.length ? parts.join(" · ") : undefined;

@@ -38,6 +38,9 @@ export const restockFromShoppingList = authenticatedProcedure
       },
       ...productSummary,
     });
+    const existingById = new Map(
+      allExisting.map((product) => [product.id, product]),
+    );
     const existingByKey = new Map(
       allExisting.map((product) => [product.normalizedKey, product]),
     );
@@ -59,6 +62,17 @@ export const restockFromShoppingList = authenticatedProcedure
     >();
 
     for (const item of input.items) {
+      const byId = item.productId ? existingById.get(item.productId) : undefined;
+      if (byId) {
+        if (!matchedIdsToRestock.has(byId.id)) {
+          matchedIdsToRestock.set(byId.id, {
+            existing: byId,
+            categoryTitle: item.categoryTitle,
+          });
+        }
+        continue;
+      }
+
       const rawKey = normalizeProductKey(item.title);
       const cleanedTitle = cleanRestockProductTitle(item.title);
       const cleanedKey = normalizeProductKey(cleanedTitle);

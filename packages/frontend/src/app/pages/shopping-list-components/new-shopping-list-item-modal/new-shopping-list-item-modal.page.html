@@ -166,7 +166,7 @@
           @if (selectedRecipe) {
             <select-ingredients
               [ingredients]="selectedRecipe.ingredients"
-              (selectedIngredientsChange)="selectedIngredients = $event"
+              (selectedItemsChange)="selectedRecipeItems = $event"
             ></select-ingredients>
           }
         </div>

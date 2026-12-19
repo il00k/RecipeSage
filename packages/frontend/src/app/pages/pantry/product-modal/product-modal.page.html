@@ -58,6 +58,14 @@
         autocorrect="on"
       ></text-input>
 
+      <text-input
+        label="{{ 'pages.productModal.aliases.label' | translate }}"
+        placeholder="{{ 'pages.productModal.aliases.placeholder' | translate }}"
+        helperText="{{ 'pages.productModal.aliases.helper' | translate }}"
+        [(ngModel)]="aliases"
+        [maxlength]="aliasesMaxLength"
+      ></text-input>
+
       <ion-list inset="true" class="compact-list">
         <ion-item>
           <ion-toggle [(ngModel)]="inStock">
@@ -74,6 +82,11 @@
         <ion-item>
           <ion-toggle [(ngModel)]="isStaple">
             {{ "pages.productModal.isStaple" | translate }}
+          </ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-toggle [(ngModel)]="frequentlyUsed">
+            {{ "pages.productModal.frequentlyUsed" | translate }}
           </ion-toggle>
         </ion-item>
         <ion-item>
@@ -97,6 +110,25 @@
           placeholder="{{ 'pages.productModal.unit.placeholder' | translate }}"
           [(ngModel)]="unit"
           [maxlength]="unitMaxLength"
+        ></text-input>
+      </div>
+
+      <div class="quantity-row">
+        <text-input
+          label="{{ 'pages.productModal.packageSize.label' | translate }}"
+          placeholder="{{
+            'pages.productModal.packageSize.placeholder' | translate
+          }}"
+          [(ngModel)]="packageSize"
+          [maxlength]="packageSizeMaxLength"
+        ></text-input>
+        <text-input
+          label="{{ 'pages.productModal.packageUnit.label' | translate }}"
+          placeholder="{{
+            'pages.productModal.packageUnit.placeholder' | translate
+          }}"
+          [(ngModel)]="packageUnit"
+          [maxlength]="packageUnitMaxLength"
         ></text-input>
       </div>
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   adjustProductQuantity,
   cleanRestockProductTitle,
+  evaluateIngredientAgainstCatalog,
   formatProductStockSummary,
   generateProductsCsvTemplate,
   getProductExpiryStatus,
@@ -223,11 +224,15 @@ describe("pantry utilities", () => {
       notes: "Extra virgin",
     });
     expect(parsed[2]).toMatchObject({
-      title: "Smoked Paprika",
+      title: "Burlap & Barrel Smoked Pimenton",
+      aliases: "smoked paprika, paprika",
+      packageSize: "50",
+      packageUnit: "g",
       storageLocation: "Spice Rack",
       categoryTitle: "::spices",
       inStock: false,
       isStaple: true,
+      frequentlyUsed: false,
       buyOnline: true,
       store: "Burlap & Barrel",
       price: "$9.99",
@@ -273,5 +278,108 @@ describe("pantry utilities", () => {
       expiresAt: "2027-01-15",
       notes: 'Notes with, comma and "quotes"',
     });
+  });
+
+  it("evaluates ingredients against catalog aliases, quantities, online status, and frequentlyUsed", () => {
+    const catalog: PantryMatchCandidate[] = [
+      makeProduct("Rancho Gordo Midnight Black Beans", {
+        aliases: "black beans, dried black beans",
+        inStock: false,
+        buyOnline: true,
+        store: "Rancho Gordo",
+        price: "$7.95",
+      }),
+      makeProduct("Burlap & Barrel Smoked Pimenton", {
+        aliases: "smoked paprika",
+        inStock: true,
+        buyOnline: true,
+        frequentlyUsed: false,
+        quantity: "1",
+        unit: "jar",
+      }),
+      makeProduct("Whole Milk", {
+        aliases: "milk",
+        inStock: true,
+        frequentlyUsed: true,
+        quantity: "1",
+        unit: "gallon",
+      }),
+      makeProduct("All-Purpose Flour", {
+        aliases: "flour",
+        inStock: true,
+        frequentlyUsed: false,
+        quantity: "5",
+        unit: "lb",
+      }),
+      makeProduct("Granulated Sugar", {
+        aliases: "sugar",
+        inStock: true,
+        frequentlyUsed: false,
+        quantity: "100",
+        unit: "g",
+      }),
+      makeProduct("Olive Oil", {
+        inStock: true,
+        frequentlyUsed: false,
+        quantity: "1",
+        unit: "bottle",
+        packageSize: "750",
+        packageUnit: "ml",
+      }),
+      makeProduct("Kosher Salt", {
+        inStock: true,
+        frequentlyUsed: false,
+        buyOnline: false,
+        quantity: "",
+        unit: "",
+      }),
+    ];
+
+    // 1. Out-of-stock Buy Online matched via alias
+    const beans = evaluateIngredientAgainstCatalog(
+      "1 lb dried black beans",
+      catalog,
+    );
+    expect(beans.status).toBe("buy_online");
+    expect(beans.product?.title).toBe("Rancho Gordo Midnight Black Beans");
+    expect(beans.recommendedChecked).toBe(true);
+    expect(beans.neededAmountText).toBe("1 lb");
+
+    // 2. Specialty online item in stock -> pantry_enough (skip, no need to prompt household check)
+    const paprika = evaluateIngredientAgainstCatalog(
+      "2 tsp smoked paprika",
+      catalog,
+    );
+    expect(paprika.status).toBe("pantry_enough");
+    expect(paprika.recommendedChecked).toBe(false);
+    expect(paprika.neededAmountText).toBe("2 tsp");
+
+    // 3. Frequently used household item in stock -> pantry_check prompt
+    const milk = evaluateIngredientAgainstCatalog("1 cup milk", catalog);
+    expect(milk.status).toBe("pantry_check");
+    expect(milk.recommendedChecked).toBe(false);
+
+    // 4. Cross volume <-> weight density math: 2 cups flour (~240g) vs 5 lb (~2268g) -> enough!
+    const flour = evaluateIngredientAgainstCatalog(
+      "2 cups all-purpose flour",
+      catalog,
+    );
+    expect(flour.status).toBe("pantry_enough");
+    expect(flour.recommendedChecked).toBe(false);
+
+    // 5. Cross volume <-> weight density math: 2 cups sugar (~400g) vs 100g -> short!
+    const sugar = evaluateIngredientAgainstCatalog("2 cups sugar", catalog);
+    expect(sugar.status).toBe("pantry_short");
+    expect(sugar.recommendedChecked).toBe(true);
+
+    // 6. Package size math: 1 bottle (750 ml) olive oil vs 2 tbsp (~30 ml) -> enough!
+    const oil = evaluateIngredientAgainstCatalog("2 tbsp olive oil", catalog);
+    expect(oil.status).toBe("pantry_enough");
+    expect(oil.recommendedChecked).toBe(false);
+
+    // 7. Non-online common item with unknown quantity -> fallback check prompt
+    const salt = evaluateIngredientAgainstCatalog("1 tsp kosher salt", catalog);
+    expect(salt.status).toBe("pantry_check");
+    expect(salt.recommendedChecked).toBe(false);
   });
 });

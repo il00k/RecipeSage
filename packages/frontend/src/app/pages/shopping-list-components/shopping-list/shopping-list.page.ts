@@ -59,6 +59,7 @@ import {
   IonFab,
   IonFabButton,
   IonSpinner,
+  IonChip,
 } from "@ionic/angular";
 import {
   addOutline,
@@ -99,6 +100,7 @@ import { addIcons } from "ionicons";
     IonFab,
     IonFabButton,
     IonSpinner,
+    IonChip,
   ],
 })
 export class ShoppingListPage {
@@ -172,6 +174,10 @@ export class ShoppingListPage {
 
   items: ShoppingListItemSummary[] = [];
   completedItems: ShoppingListItemSummary[] = [];
+  channelFilter: "all" | "in-store" | "online" = "all";
+  activeItemCount = 0;
+  onlineItemCount = 0;
+  inStoreItemCount = 0;
   groupTitles: string[] = [];
   categoryTitles: string[] = [];
   categoryTitleCollapsed: Record<string, boolean> = {};
@@ -203,6 +209,7 @@ export class ShoppingListPage {
     effect(() => {
       const shoppingList = this.shoppingList();
       const shoppingListItems = this.shoppingListItems();
+      this.productsByKey();
       if (!shoppingList || !shoppingListItems) return;
       this.processList(shoppingListItems, shoppingList.categoryOrder);
       void this.translate
@@ -233,11 +240,20 @@ export class ShoppingListPage {
     }
   };
 
+  setChannelFilter(filter: "all" | "in-store" | "online") {
+    this.channelFilter = filter;
+    const shoppingList = this.shoppingList();
+    const shoppingListItems = this.shoppingListItems();
+    if (shoppingList && shoppingListItems) {
+      this.processList(shoppingListItems, shoppingList.categoryOrder);
+    }
+  }
+
   async processList(
     _items: ShoppingListItemSummary[],
     categoryOrder: string | null,
   ) {
-    const items = _items
+    const allActive = _items
       .filter((item) => !item.completed)
       .map((el) => ({
         ...el,
@@ -245,6 +261,17 @@ export class ShoppingListPage {
           el.categoryTitle || "::uncategorized",
         ),
       }));
+
+    this.activeItemCount = allActive.length;
+    this.onlineItemCount = allActive.filter((el) => this.getBuyOnline(el)).length;
+    this.inStoreItemCount = this.activeItemCount - this.onlineItemCount;
+
+    const items =
+      this.channelFilter === "online"
+        ? allActive.filter((el) => this.getBuyOnline(el))
+        : this.channelFilter === "in-store"
+          ? allActive.filter((el) => !this.getBuyOnline(el))
+          : allActive;
     const completedItems = _items
       .filter((item) => item.completed)
       .map((el) => ({
@@ -424,6 +451,8 @@ export class ShoppingListPage {
       items: items.map((item) => ({
         title: item.title,
         recipeId: item.recipeId,
+        productId: item.productId ?? null,
+        recipeNote: item.recipeNote || undefined,
         completed: item.completed,
         categoryTitle: rawItemsById.get(item.id)?.categoryTitle || undefined,
       })),
@@ -630,10 +659,14 @@ export class ShoppingListPage {
     const loading = this.loadingService.start();
     const response =
       await this.serverActionsService.products.restockFromShoppingList({
-        items: items.map((item) => ({
-          title: item.title,
-          categoryTitle: rawItemsById.get(item.id)?.categoryTitle ?? null,
-        })),
+        items: items.map((item) => {
+          const matched = this.getMatchedProduct(item);
+          return {
+            title: item.title,
+            categoryTitle: rawItemsById.get(item.id)?.categoryTitle ?? null,
+            productId: item.productId ?? matched?.id ?? null,
+          };
+        }),
       });
     loading.dismiss();
     if (!response) return;
@@ -664,6 +697,8 @@ export class ShoppingListPage {
       title: string;
       completed: boolean;
       recipeId: string | null;
+      productId?: string | null;
+      recipeNote?: string;
       categoryTitle?: string | null;
     }[],
   ) {
@@ -674,6 +709,8 @@ export class ShoppingListPage {
         title: el.title.trim(),
         completed: el.completed,
         recipeId: el.recipeId,
+        ...(el.productId ? { productId: el.productId } : {}),
+        ...(el.recipeNote ? { recipeNote: el.recipeNote } : {}),
         ...(el.categoryTitle ? { categoryTitle: el.categoryTitle } : {}),
       }))
       .filter((el) => el.title.length > 0);
@@ -760,21 +797,36 @@ export class ShoppingListPage {
     return title;
   }
 
-  getMatchedProduct = (title: string): ProductSummary | undefined => {
+  getMatchedProduct = (
+    item: ShoppingListItemSummary,
+  ):
+    | {
+        id: string;
+        buyOnline: boolean;
+        store: string;
+        price: string;
+        productUrl: string;
+      }
+    | undefined => {
+    if (item.product) return item.product;
     const map = this.productsByKey();
     if (map.size === 0) return undefined;
-    const rawKey = normalizeProductKey(title);
+    const rawKey = normalizeProductKey(item.title);
     if (map.has(rawKey)) return map.get(rawKey);
-    const cleanedKey = normalizeProductKey(cleanRestockProductTitle(title));
+    const cleanedKey = normalizeProductKey(cleanRestockProductTitle(item.title));
     return map.get(cleanedKey);
   };
 
-  getProductUrl(title: string): string | undefined {
-    return this.getMatchedProduct(title)?.productUrl || undefined;
+  getProductUrl(item: ShoppingListItemSummary): string | undefined {
+    return this.getMatchedProduct(item)?.productUrl || undefined;
   }
 
-  getStoreLabel(title: string): string | undefined {
-    const p = this.getMatchedProduct(title);
+  getBuyOnline(item: ShoppingListItemSummary): boolean {
+    return !!this.getMatchedProduct(item)?.buyOnline;
+  }
+
+  getStoreLabel(item: ShoppingListItemSummary): string | undefined {
+    const p = this.getMatchedProduct(item);
     if (!p) return undefined;
     const parts = [p.store, p.price].filter(Boolean);
     return parts.length ? parts.join(" · ") : undefined;

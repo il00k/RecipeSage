@@ -21,6 +21,7 @@ import {
   IonList,
   IonListHeader,
   IonLabel,
+  IonBadge,
 } from "@ionic/angular";
 import {
   SHOPPING_LIST_CATEGORY_I18N,
@@ -62,6 +63,7 @@ import { IngredientTextComponent } from "../ingredient-text/ingredient-text.comp
     IonList,
     IonListHeader,
     IonLabel,
+    IonBadge,
   ],
 })
 export class ShoppingListItemComponent {
@@ -128,6 +130,14 @@ export class ShoppingListItemComponent {
     required: false,
   })
   storeLabel?: string;
+  @Input({
+    required: false,
+  })
+  buyOnline?: boolean;
+  @Input({
+    required: false,
+  })
+  recipeNote?: string;
   @Output() completeToggle = new EventEmitter<null>();
   @Output() recategorize = new EventEmitter<string>();
   @Output() titleUpdate = new EventEmitter<string>();

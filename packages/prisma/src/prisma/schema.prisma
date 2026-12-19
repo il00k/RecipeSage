@@ -582,17 +582,21 @@ model ShoppingListItem {
   shoppingListId String        @db.Uuid
   mealPlanItemId String?       @db.Uuid
   recipeId       String?       @db.Uuid
+  productId      String?       @db.Uuid
   title          String
+  recipeNote     String        @default("") @db.VarChar(255)
   completed      Boolean
   categoryTitle  String?
   createdAt      DateTime      @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime      @updatedAt @db.Timestamptz(6)
   mealPlanItem   MealPlanItem? @relation(fields: [mealPlanItemId], references: [id], onDelete: Cascade)
   recipe         Recipe?       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  product        Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
   shoppingList   ShoppingList  @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([recipeId], map: "shopping_list_items_recipe_id")
+  @@index([productId], map: "shopping_list_items_product_id")
   @@index([mealPlanItemId], map: "shopping_list_items_meal_plan_item_id")
   @@index([shoppingListId], map: "shopping_list_items_shopping_list_id")
   @@index([userId])
@@ -629,26 +633,31 @@ model ShoppingList {
 }
 
 model Product {
-  id              String    @id @default(uuid()) @db.Uuid
-  userId          String    @db.Uuid
-  title           String    @db.VarChar(255)
-  normalizedKey   String    @db.VarChar(255)
-  categoryTitle   String?   @db.VarChar(255)
-  storageLocation String    @default("") @db.VarChar(255)
-  inStock         Boolean   @default(false)
-  quantity        String    @default("") @db.VarChar(100)
-  unit            String    @default("") @db.VarChar(100)
-  lowStock        Boolean   @default(false)
-  isStaple        Boolean   @default(false)
-  buyOnline       Boolean   @default(false)
-  store           String    @default("") @db.VarChar(255)
-  price           String    @default("") @db.VarChar(64)
-  productUrl      String    @default("")
-  expiresAt       DateTime? @db.Date
-  notes           String    @default("")
-  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @db.Uuid
+  title             String             @db.VarChar(255)
+  normalizedKey     String             @db.VarChar(255)
+  aliases           String             @default("")
+  categoryTitle     String?            @db.VarChar(255)
+  storageLocation   String             @default("") @db.VarChar(255)
+  inStock           Boolean            @default(false)
+  quantity          String             @default("") @db.VarChar(100)
+  unit              String             @default("") @db.VarChar(100)
+  packageSize       String             @default("") @db.VarChar(64)
+  packageUnit       String             @default("") @db.VarChar(64)
+  lowStock          Boolean            @default(false)
+  isStaple          Boolean            @default(false)
+  frequentlyUsed    Boolean            @default(false)
+  buyOnline         Boolean            @default(false)
+  store             String             @default("") @db.VarChar(255)
+  price             String             @default("") @db.VarChar(64)
+  productUrl        String             @default("")
+  expiresAt         DateTime?          @db.Date
+  notes             String             @default("")
+  createdAt         DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(6)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shoppingListItems ShoppingListItem[]
 
   @@unique([userId, normalizedKey], map: "Products_userId_normalizedKey_uk")
   @@index([userId], map: "products_user_id")
