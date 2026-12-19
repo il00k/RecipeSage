@@ -27,6 +27,9 @@ import {
   IonSelectOption,
   IonChip,
   IonBadge,
+  IonCheckbox,
+  IonSearchbar,
+  IonSpinner,
   IonFooter,
 } from "@ionic/angular";
 import { TranslateService } from "@ngx-translate/core";
@@ -36,7 +39,9 @@ import {
   closeOutline,
   cloudUploadOutline,
   documentTextOutline,
-  listOutline,
+  downloadOutline,
+  globeOutline,
+  openOutline,
   star,
   trashOutline,
 } from "ionicons/icons";
@@ -44,16 +49,23 @@ import type { ProductSummary } from "@recipesage/prisma";
 import {
   DEFAULT_STORAGE_LOCATIONS,
   PRODUCT_NOTES_LENGTH_LIMIT,
+  PRODUCT_PRICE_LENGTH_LIMIT,
   PRODUCT_QUANTITY_LENGTH_LIMIT,
   PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT,
+  PRODUCT_STORE_LENGTH_LIMIT,
   PRODUCT_TITLE_LENGTH_LIMIT,
   PRODUCT_UNIT_LENGTH_LIMIT,
+  PRODUCT_URL_LENGTH_LIMIT,
   SHOPPING_LIST_CATEGORY_I18N,
   formatProductStockSummary,
+  generateProductsCsvTemplate,
   getShoppingListCategoryI18nKey,
+  parseProductsFromCsv,
   parseProductsFromMarkdown,
+  serializeProductsToCsv,
   type MarkdownHeadingMode,
   type ParsedMarkdownProduct,
+  type ScrapedProduct,
 } from "@recipesage/util/shared";
 import { SHARED_UI_IMPORTS } from "../../../providers/shared-ui.provider";
 import { TextInputComponent } from "../../../components/forms/text-input/text-input.component";
@@ -62,7 +74,21 @@ import { LoadingService } from "../../../services/loading.service";
 import { ServerActionsService } from "../../../services/server-actions.service";
 
 const AUTO_CATEGORY_VALUE = "__auto__";
-const MAX_MARKDOWN_FILE_BYTES = 2 * 1024 * 1024; // 2 MiB
+const MAX_UPLOAD_FILE_BYTES = 2 * 1024 * 1024; // 2 MiB
+
+export type ProductModalMode = "single" | "csv" | "markdown" | "web";
+
+interface SelectableImportedItem {
+  selected: boolean;
+  inStock: boolean;
+  item: ParsedMarkdownProduct;
+}
+
+interface SelectableScrapedItem {
+  selected: boolean;
+  inStock: boolean;
+  product: ScrapedProduct;
+}
 
 const formatDateForInput = (date: Date | string | null | undefined): string => {
   if (!date) return "";
@@ -75,6 +101,22 @@ const formatDateForInput = (date: Date | string | null | undefined): string => {
   const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(date.getUTCDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+};
+
+const triggerBrowserDownload = (
+  filename: string,
+  content: string,
+  mimeType = "text/csv;charset=utf-8;",
+) => {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 @Component({
@@ -105,6 +147,9 @@ const formatDateForInput = (date: Date | string | null | undefined): string => {
     IonSelectOption,
     IonChip,
     IonBadge,
+    IonCheckbox,
+    IonSearchbar,
+    IonSpinner,
     IonFooter,
   ],
 })
@@ -118,15 +163,19 @@ export class ProductModalPage implements OnInit {
 
   @Input() product?: ProductSummary;
   @Input() defaultInStock = true;
-  @Input() initialMode: "single" | "bulk" | "markdown" = "single";
+  @Input() initialMode: ProductModalMode = "single";
   @Input() existingLocations: string[] = [];
+  @Input() existingProducts: ProductSummary[] = [];
 
-  mode: "single" | "bulk" | "markdown" = "single";
+  mode: ProductModalMode = "single";
 
   readonly titleMaxLength = PRODUCT_TITLE_LENGTH_LIMIT;
   readonly quantityMaxLength = PRODUCT_QUANTITY_LENGTH_LIMIT;
   readonly unitMaxLength = PRODUCT_UNIT_LENGTH_LIMIT;
   readonly storageLocationMaxLength = PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT;
+  readonly storeMaxLength = PRODUCT_STORE_LENGTH_LIMIT;
+  readonly priceMaxLength = PRODUCT_PRICE_LENGTH_LIMIT;
+  readonly urlMaxLength = PRODUCT_URL_LENGTH_LIMIT;
   readonly notesMaxLength = PRODUCT_NOTES_LENGTH_LIMIT;
   readonly autoCategoryValue = AUTO_CATEGORY_VALUE;
 
@@ -139,14 +188,21 @@ export class ProductModalPage implements OnInit {
   categoryValue = AUTO_CATEGORY_VALUE;
   lowStock = false;
   isStaple = false;
+  buyOnline = false;
+  store = "";
+  price = "";
+  productUrl = "";
   expiresAt = "";
   notes = "";
 
-  // Bulk quick-add fields
-  bulkText = "";
-  bulkInStock = true;
-  bulkIsStaple = false;
-  bulkStorageLocation = "";
+  // CSV import fields
+  csvFileName = "";
+  csvText = "";
+  csvDefaultInStock = true;
+  csvDefaultBuyOnline = false;
+  csvStorageLocation = "";
+  csvDragActive = false;
+  parsedCsvRows: SelectableImportedItem[] = [];
 
   // Markdown import fields
   markdownFileName = "";
@@ -158,6 +214,18 @@ export class ProductModalPage implements OnInit {
   markdownDragActive = false;
   parsedMarkdownProducts: ParsedMarkdownProduct[] = [];
 
+  // Website scrape fields
+  webUrl = "";
+  webScraping = false;
+  webError = "";
+  webStoreName = "";
+  webMethod = "";
+  webSearchQuery = "";
+  webMarkBuyOnline = true;
+  webStorageLocation = "";
+  webAlsoAddToShoppingList = false;
+  scrapedItems: SelectableScrapedItem[] = [];
+
   categoryOptions: { value: string; label: string }[] = [];
   locationSuggestions: string[] = [];
 
@@ -167,7 +235,9 @@ export class ProductModalPage implements OnInit {
       closeOutline,
       cloudUploadOutline,
       documentTextOutline,
-      listOutline,
+      downloadOutline,
+      globeOutline,
+      openOutline,
       star,
       trashOutline,
     });
@@ -198,6 +268,10 @@ export class ProductModalPage implements OnInit {
       this.storageLocation = this.product.storageLocation;
       this.lowStock = this.product.lowStock;
       this.isStaple = this.product.isStaple;
+      this.buyOnline = this.product.buyOnline;
+      this.store = this.product.store;
+      this.price = this.product.price;
+      this.productUrl = this.product.productUrl;
       this.expiresAt = formatDateForInput(this.product.expiresAt);
       this.notes = this.product.notes;
 
@@ -220,10 +294,10 @@ export class ProductModalPage implements OnInit {
       }
     } else {
       this.inStock = this.defaultInStock;
-      this.bulkInStock = this.defaultInStock;
+      this.csvDefaultInStock = this.defaultInStock;
       this.markdownInStock = this.defaultInStock;
       this.storageLocation = this.defaultInStock ? "Pantry" : "";
-      this.bulkStorageLocation = this.defaultInStock ? "Pantry" : "";
+      this.csvStorageLocation = this.defaultInStock ? "Pantry" : "";
       this.markdownStorageLocation = this.defaultInStock ? "Pantry" : "";
     }
   }
@@ -232,12 +306,105 @@ export class ProductModalPage implements OnInit {
     return !!this.product;
   }
 
-  parseBulkLines(): string[] {
-    return this.bulkText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
+  // ---- CSV helpers ----
+
+  downloadCsvTemplate() {
+    const csv = generateProductsCsvTemplate();
+    triggerBrowserDownload("pantry-products-template.csv", csv);
   }
+
+  exportCurrentProductsCsv() {
+    if (!this.existingProducts.length) return;
+    const csv = serializeProductsToCsv(this.existingProducts);
+    triggerBrowserDownload("pantry-products-export.csv", csv);
+  }
+
+  reparseCsv() {
+    if (!this.csvText.trim()) {
+      this.parsedCsvRows = [];
+      return;
+    }
+    const parsed = parseProductsFromCsv(this.csvText, {
+      defaultInStock: this.csvDefaultInStock,
+      defaultBuyOnline: this.csvDefaultBuyOnline,
+      defaultStorageLocation: this.csvStorageLocation,
+    });
+    this.parsedCsvRows = parsed.map((item) => ({
+      selected: true,
+      inStock: item.inStock,
+      item,
+    }));
+  }
+
+  get selectedCsvRows(): SelectableImportedItem[] {
+    return this.parsedCsvRows.filter((row) => row.selected);
+  }
+
+  setAllCsvSelected(selected: boolean) {
+    for (const row of this.parsedCsvRows) row.selected = selected;
+  }
+
+  setAllCsvInStock(inStock: boolean) {
+    for (const row of this.parsedCsvRows) {
+      if (row.selected) row.inStock = inStock;
+    }
+  }
+
+  async onCsvFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (input) input.value = "";
+    if (!file) return;
+    await this.loadCsvFile(file);
+  }
+
+  onCsvDragOver(event: DragEvent) {
+    event.preventDefault();
+    this.csvDragActive = true;
+  }
+
+  onCsvDragLeave(event: DragEvent) {
+    event.preventDefault();
+    this.csvDragActive = false;
+  }
+
+  async onCsvDrop(event: DragEvent) {
+    event.preventDefault();
+    this.csvDragActive = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    await this.loadCsvFile(file);
+  }
+
+  private async loadCsvFile(file: File) {
+    if (file.size > MAX_UPLOAD_FILE_BYTES) {
+      const toast = await this.toastCtrl.create({
+        message: this.translate.instant("pages.productModal.markdown.tooLarge"),
+        duration: 4000,
+      });
+      toast.present();
+      return;
+    }
+    try {
+      this.csvText = await file.text();
+      this.csvFileName = file.name;
+      this.reparseCsv();
+    } catch {
+      const toast = await this.toastCtrl.create({
+        message: this.translate.instant("pages.productModal.markdown.readError"),
+        duration: 4000,
+      });
+      toast.present();
+    }
+  }
+
+  clearCsvFile() {
+    this.csvFileName = "";
+    this.csvText = "";
+    this.parsedCsvRows = [];
+  }
+
+  // ---- Markdown helpers ----
 
   reparseMarkdown() {
     if (!this.markdownText.trim()) {
@@ -279,7 +446,7 @@ export class ProductModalPage implements OnInit {
   }
 
   private async loadMarkdownFile(file: File) {
-    if (file.size > MAX_MARKDOWN_FILE_BYTES) {
+    if (file.size > MAX_UPLOAD_FILE_BYTES) {
       const toast = await this.toastCtrl.create({
         message: this.translate.instant("pages.productModal.markdown.tooLarge"),
         duration: 4000,
@@ -307,6 +474,84 @@ export class ProductModalPage implements OnInit {
     this.parsedMarkdownProducts = [];
   }
 
+  // ---- Website scrape helpers ----
+
+  async fetchProductsFromWeb() {
+    const trimmedUrl = this.webUrl.trim();
+    if (!trimmedUrl || this.webScraping) return;
+
+    this.webScraping = true;
+    this.webError = "";
+    this.scrapedItems = [];
+    this.webStoreName = "";
+    this.webMethod = "";
+
+    const response = await this.serverActionsService.products.scrapeProductsFromUrl(
+      { url: trimmedUrl },
+      {
+        "*": (err: unknown) => {
+          const message =
+            err instanceof Error && err.message
+              ? err.message
+              : this.translate.instant("pages.productModal.web.genericError");
+          this.webError = message;
+        },
+      },
+    );
+
+    this.webScraping = false;
+    if (!response) return;
+
+    this.webStoreName = response.storeName;
+    this.webMethod = response.method;
+    this.scrapedItems = response.products.map((product) => ({
+      selected: true,
+      inStock: false,
+      product,
+    }));
+  }
+
+  get filteredScrapedItems(): SelectableScrapedItem[] {
+    const query = this.webSearchQuery.trim().toLowerCase();
+    if (!query) return this.scrapedItems;
+    return this.scrapedItems.filter(
+      (entry) =>
+        entry.product.title.toLowerCase().includes(query) ||
+        entry.product.notes.toLowerCase().includes(query) ||
+        entry.product.price.toLowerCase().includes(query),
+    );
+  }
+
+  get selectedScrapedItems(): SelectableScrapedItem[] {
+    return this.scrapedItems.filter((entry) => entry.selected);
+  }
+
+  get selectedScrapedOnHandCount(): number {
+    return this.scrapedItems.filter((entry) => entry.selected && entry.inStock)
+      .length;
+  }
+
+  setAllScrapedSelected(selected: boolean) {
+    for (const entry of this.filteredScrapedItems) {
+      entry.selected = selected;
+    }
+  }
+
+  setSelectedScrapedInStock(inStock: boolean) {
+    for (const entry of this.filteredScrapedItems) {
+      if (entry.selected) entry.inStock = inStock;
+    }
+  }
+
+  openExternalUrl(url: string, event?: Event) {
+    event?.stopPropagation();
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    window.open(trimmed, "_blank", "noopener,noreferrer");
+  }
+
+  // ---- Shared UI helpers ----
+
   formatPreviewStock(item: ParsedMarkdownProduct): string {
     return formatProductStockSummary(item);
   }
@@ -319,23 +564,30 @@ export class ProductModalPage implements OnInit {
   }
 
   isFormValid(): boolean {
-    if (this.mode === "bulk") {
-      return this.parseBulkLines().length > 0;
+    if (this.mode === "csv") {
+      return this.selectedCsvRows.length > 0;
     }
     if (this.mode === "markdown") {
       return this.parsedMarkdownProducts.length > 0;
+    }
+    if (this.mode === "web") {
+      return this.selectedScrapedItems.length > 0;
     }
     return this.title.trim().length > 0;
   }
 
   selectLocation(location: string) {
-    if (this.mode === "bulk") {
-      this.bulkStorageLocation =
-        this.bulkStorageLocation === location ? "" : location;
+    if (this.mode === "csv") {
+      this.csvStorageLocation =
+        this.csvStorageLocation === location ? "" : location;
+      this.reparseCsv();
     } else if (this.mode === "markdown") {
       this.markdownStorageLocation =
         this.markdownStorageLocation === location ? "" : location;
       this.reparseMarkdown();
+    } else if (this.mode === "web") {
+      this.webStorageLocation =
+        this.webStorageLocation === location ? "" : location;
     } else {
       this.storageLocation = this.storageLocation === location ? "" : location;
     }
@@ -345,19 +597,35 @@ export class ProductModalPage implements OnInit {
     this.expiresAt = "";
   }
 
+  onProductUrlChange() {
+    if (this.productUrl.trim() && !this.buyOnline) {
+      this.buyOnline = true;
+    }
+  }
+
   async save() {
     if (!this.isFormValid()) return;
 
     const loading = this.loadingService.start();
 
-    if (this.mode === "bulk") {
-      const lines = this.parseBulkLines();
+    if (this.mode === "csv") {
+      const selected = this.selectedCsvRows.slice(0, 1000);
       const response = await this.serverActionsService.products.createProducts({
-        items: lines.map((title) => ({
-          title: title.slice(0, this.titleMaxLength),
-          inStock: this.bulkInStock,
-          isStaple: this.bulkIsStaple,
-          storageLocation: this.bulkStorageLocation.trim(),
+        items: selected.map(({ item, inStock }) => ({
+          title: item.title,
+          categoryTitle: item.categoryTitle,
+          storageLocation: item.storageLocation,
+          inStock,
+          quantity: item.quantity,
+          unit: item.unit,
+          lowStock: inStock ? item.lowStock : false,
+          isStaple: item.isStaple,
+          buyOnline: item.buyOnline ?? this.csvDefaultBuyOnline,
+          store: item.store ?? "",
+          price: item.price ?? "",
+          productUrl: item.productUrl ?? "",
+          expiresAt: item.expiresAt ?? null,
+          notes: item.notes,
         })),
       });
       loading.dismiss();
@@ -382,6 +650,10 @@ export class ProductModalPage implements OnInit {
           unit: item.unit,
           lowStock: item.lowStock,
           isStaple: item.isStaple,
+          buyOnline: item.buyOnline ?? false,
+          store: item.store ?? "",
+          price: item.price ?? "",
+          productUrl: item.productUrl ?? "",
           expiresAt: item.expiresAt ?? null,
           notes: item.notes,
         })),
@@ -392,6 +664,39 @@ export class ProductModalPage implements OnInit {
       this.modalCtrl.dismiss({
         saved: true,
         bulkResult: response,
+      });
+      return;
+    }
+
+    if (this.mode === "web") {
+      const selected = this.selectedScrapedItems.slice(0, 1000);
+      const response = await this.serverActionsService.products.createProducts({
+        items: selected.map(({ product, inStock }) => ({
+          title: product.title,
+          categoryTitle: product.categoryTitle ?? undefined,
+          storageLocation: this.webStorageLocation.trim(),
+          inStock,
+          quantity: "",
+          unit: product.unit,
+          lowStock: false,
+          isStaple: false,
+          buyOnline: this.webMarkBuyOnline,
+          store: product.store || this.webStoreName,
+          price: product.price,
+          productUrl: product.productUrl,
+          expiresAt: null,
+          notes: product.notes,
+        })),
+      });
+      loading.dismiss();
+      if (!response) return;
+
+      this.modalCtrl.dismiss({
+        saved: true,
+        bulkResult: response,
+        addToShoppingListProducts: this.webAlsoAddToShoppingList
+          ? response.products.filter((p) => !p.inStock)
+          : undefined,
       });
       return;
     }
@@ -415,6 +720,10 @@ export class ProductModalPage implements OnInit {
           unit: this.unit.trim(),
           lowStock: this.inStock ? this.lowStock : false,
           isStaple: this.isStaple,
+          buyOnline: this.buyOnline,
+          store: this.store.trim(),
+          price: this.price.trim(),
+          productUrl: this.productUrl.trim(),
           expiresAt: expiresAtValue,
           notes: this.notes.trim(),
         },
@@ -448,6 +757,10 @@ export class ProductModalPage implements OnInit {
         unit: this.unit.trim(),
         lowStock: this.inStock ? this.lowStock : false,
         isStaple: this.isStaple,
+        buyOnline: this.buyOnline,
+        store: this.store.trim(),
+        price: this.price.trim(),
+        productUrl: this.productUrl.trim(),
         expiresAt: expiresAtValue,
         notes: this.notes.trim(),
       },

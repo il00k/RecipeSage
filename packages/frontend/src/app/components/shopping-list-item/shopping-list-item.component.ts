@@ -34,6 +34,7 @@ import {
   copyOutline,
   createOutline,
   ellipsisVerticalOutline,
+  openOutline,
   trashOutline,
 } from "ionicons/icons";
 import { addIcons } from "ionicons";
@@ -119,6 +120,14 @@ export class ShoppingListItemComponent {
     required: false,
   })
   otherShoppingLists?: ShoppingListSummary[];
+  @Input({
+    required: false,
+  })
+  productUrl?: string;
+  @Input({
+    required: false,
+  })
+  storeLabel?: string;
   @Output() completeToggle = new EventEmitter<null>();
   @Output() recategorize = new EventEmitter<string>();
   @Output() titleUpdate = new EventEmitter<string>();
@@ -141,6 +150,7 @@ export class ShoppingListItemComponent {
       copyOutline,
       createOutline,
       ellipsisVerticalOutline,
+      openOutline,
       trashOutline,
     });
     this.refreshCategories();
@@ -166,6 +176,12 @@ export class ShoppingListItemComponent {
 
   onComplete() {
     this.completeToggle.emit();
+  }
+
+  openProductUrl(event: Event) {
+    event.stopPropagation();
+    if (!this.productUrl) return;
+    window.open(this.productUrl, "_blank", "noopener,noreferrer");
   }
 
   formatItemCreationDate(date: string | Date) {

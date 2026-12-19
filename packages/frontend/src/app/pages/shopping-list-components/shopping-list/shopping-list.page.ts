@@ -20,7 +20,9 @@ import { WebsocketService } from "../../../services/websocket.service";
 import { UtilService, RouteMap } from "../../../services/util.service";
 import { PreferencesService } from "../../../services/preferences.service";
 import {
+  cleanRestockProductTitle,
   getShoppingListCategoryI18nKey,
+  normalizeProductKey,
   ShoppingListItemSummariesByGroupAndCategory,
   ShoppingListPreferenceKey,
 } from "@recipesage/util/shared";
@@ -36,6 +38,7 @@ import { ShoppingListGroupComponent } from "../../../components/shopping-list-gr
 import { NullStateComponent } from "../../../components/null-state/null-state.component";
 import { ServerActionsService } from "../../../services/server-actions.service";
 import type {
+  ProductSummary,
   ShoppingListItemSummary,
   ShoppingListSummary,
 } from "@recipesage/prisma";
@@ -147,8 +150,20 @@ export class ShoppingListPage {
     );
   private shoppingListsQuery =
     this.serverActionsService.shoppingLists.getShoppingLists();
+  private productsQuery = this.serverActionsService.products.getProducts({
+    0: () => {},
+    401: () => {},
+    500: () => {},
+  });
   shoppingList = this.shoppingListQuery.value;
   shoppingListItems = this.shoppingListItemsQuery.value;
+  private productsByKey = computed<Map<string, ProductSummary>>(() => {
+    const map = new Map<string, ProductSummary>();
+    for (const product of this.productsQuery.value() || []) {
+      map.set(product.normalizedKey, product);
+    }
+    return map;
+  });
   otherShoppingLists = computed<ShoppingListSummary[]>(() =>
     (this.shoppingListsQuery.value() || [])
       .filter((shoppingList) => shoppingList.id !== this.shoppingListId)
@@ -743,5 +758,25 @@ export class ShoppingListPage {
     if (i18nKey) return this.translate.instant(i18nKey);
 
     return title;
+  }
+
+  getMatchedProduct = (title: string): ProductSummary | undefined => {
+    const map = this.productsByKey();
+    if (map.size === 0) return undefined;
+    const rawKey = normalizeProductKey(title);
+    if (map.has(rawKey)) return map.get(rawKey);
+    const cleanedKey = normalizeProductKey(cleanRestockProductTitle(title));
+    return map.get(cleanedKey);
+  };
+
+  getProductUrl(title: string): string | undefined {
+    return this.getMatchedProduct(title)?.productUrl || undefined;
+  }
+
+  getStoreLabel(title: string): string | undefined {
+    const p = this.getMatchedProduct(title);
+    if (!p) return undefined;
+    const parts = [p.store, p.price].filter(Boolean);
+    return parts.length ? parts.join(" · ") : undefined;
   }
 }

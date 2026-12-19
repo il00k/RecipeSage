@@ -6,6 +6,7 @@ import {
   ChangeDetectionStrategy,
 } from "@angular/core";
 import type {
+  ProductSummary,
   ShoppingListItemSummary,
   ShoppingListSummary,
 } from "@recipesage/prisma";
@@ -61,6 +62,10 @@ export class ShoppingListGroupComponent {
     required: false,
   })
   otherShoppingLists?: ShoppingListSummary[];
+  @Input({
+    required: false,
+  })
+  getMatchedProduct?: (title: string) => ProductSummary | undefined;
   @Output() completeToggle = new EventEmitter<ShoppingListItemSummary[]>();
   @Output() recategorize = new EventEmitter<
     [ShoppingListItemSummary[], string]
@@ -79,5 +84,16 @@ export class ShoppingListGroupComponent {
 
   constructor() {
     addIcons({ chevronDown, chevronForward });
+  }
+
+  getProductUrl(title: string): string | undefined {
+    return this.getMatchedProduct?.(title)?.productUrl || undefined;
+  }
+
+  getStoreLabel(title: string): string | undefined {
+    const p = this.getMatchedProduct?.(title);
+    if (!p) return undefined;
+    const parts = [p.store, p.price].filter(Boolean);
+    return parts.length ? parts.join(" · ") : undefined;
   }
 }

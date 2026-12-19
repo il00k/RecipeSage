@@ -5,6 +5,9 @@ export const PRODUCT_TITLE_LENGTH_LIMIT = 255;
 export const PRODUCT_QUANTITY_LENGTH_LIMIT = 100;
 export const PRODUCT_UNIT_LENGTH_LIMIT = 100;
 export const PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT = 255;
+export const PRODUCT_STORE_LENGTH_LIMIT = 255;
+export const PRODUCT_PRICE_LENGTH_LIMIT = 64;
+export const PRODUCT_URL_LENGTH_LIMIT = 2000;
 export const PRODUCT_NOTES_LENGTH_LIMIT = 2000;
 
 export const DEFAULT_STORAGE_LOCATIONS = [
@@ -231,6 +234,10 @@ export const createProductInput = z.object({
   unit: z.string().trim().max(PRODUCT_UNIT_LENGTH_LIMIT).optional(),
   lowStock: z.boolean().optional(),
   isStaple: z.boolean().optional(),
+  buyOnline: z.boolean().optional(),
+  store: z.string().trim().max(PRODUCT_STORE_LENGTH_LIMIT).optional(),
+  price: z.string().trim().max(PRODUCT_PRICE_LENGTH_LIMIT).optional(),
+  productUrl: z.string().trim().max(PRODUCT_URL_LENGTH_LIMIT).optional(),
   expiresAt: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -257,6 +264,10 @@ export const updateProductInput = z.object({
   unit: z.string().trim().max(PRODUCT_UNIT_LENGTH_LIMIT).optional(),
   lowStock: z.boolean().optional(),
   isStaple: z.boolean().optional(),
+  buyOnline: z.boolean().optional(),
+  store: z.string().trim().max(PRODUCT_STORE_LENGTH_LIMIT).optional(),
+  price: z.string().trim().max(PRODUCT_PRICE_LENGTH_LIMIT).optional(),
+  productUrl: z.string().trim().max(PRODUCT_URL_LENGTH_LIMIT).optional(),
   expiresAt: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -290,6 +301,29 @@ export const restockFromShoppingListInput = z.object({
     .optional(),
 });
 
+export const scrapeProductsFromUrlInput = z.object({
+  url: z.string().trim().min(1).max(PRODUCT_URL_LENGTH_LIMIT),
+});
+
+export const scrapedProductSchema = z.object({
+  title: z.string(),
+  price: z.string(),
+  unit: z.string(),
+  store: z.string(),
+  productUrl: z.string(),
+  categoryTitle: z.string().nullable(),
+  notes: z.string(),
+});
+
+export type ScrapedProduct = z.infer<typeof scrapedProductSchema>;
+
+export const scrapeProductsFromUrlOutput = z.object({
+  sourceUrl: z.string(),
+  storeName: z.string(),
+  method: z.enum(["shopify", "jsonld", "microdata", "llm"]),
+  products: z.array(scrapedProductSchema),
+});
+
 export type MarkdownHeadingMode = "auto" | "location" | "aisle" | "ignore";
 
 export interface ParsedMarkdownProduct {
@@ -301,6 +335,10 @@ export interface ParsedMarkdownProduct {
   unit: string;
   lowStock: boolean;
   isStaple: boolean;
+  buyOnline?: boolean;
+  store?: string;
+  price?: string;
+  productUrl?: string;
   expiresAt?: string | null;
   notes: string;
 }
@@ -738,6 +776,365 @@ export const parseProductsFromMarkdown = (
       expiresAt: null,
       notes,
     });
+  }
+
+  return results;
+};
+
+export const PRODUCTS_CSV_HEADERS = [
+  "title",
+  "quantity",
+  "unit",
+  "storageLocation",
+  "aisle",
+  "inStock",
+  "lowStock",
+  "isStaple",
+  "buyOnline",
+  "store",
+  "price",
+  "productUrl",
+  "expiresAt",
+  "notes",
+] as const;
+
+const escapeCsvCell = (value: string): string => {
+  if (/[",\r\n]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+};
+
+export const generateProductsCsvTemplate = (): string => {
+  const sampleRows = [
+    [
+      "Olive Oil",
+      "1",
+      "bottle",
+      "Pantry",
+      "Condiments",
+      "yes",
+      "no",
+      "yes",
+      "no",
+      "Costco",
+      "$14.99",
+      "",
+      "2027-06-01",
+      "Extra virgin",
+    ],
+    [
+      "Whole Milk",
+      "1",
+      "gallon",
+      "Fridge",
+      "Dairy",
+      "yes",
+      "no",
+      "yes",
+      "no",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+    [
+      "Smoked Paprika",
+      "1",
+      "jar",
+      "Spice Rack",
+      "Spices",
+      "no",
+      "no",
+      "yes",
+      "yes",
+      "Burlap & Barrel",
+      "$9.99",
+      "https://www.burlapandbarrel.com/",
+      "",
+      "Order online when out",
+    ],
+  ];
+
+  const lines = [
+    PRODUCTS_CSV_HEADERS.join(","),
+    ...sampleRows.map((row) => row.map(escapeCsvCell).join(",")),
+  ];
+  return `${lines.join("\n")}\n`;
+};
+
+const formatCategoryForCsv = (categoryTitle: string | null): string => {
+  if (!categoryTitle) return "";
+  if (categoryTitle.startsWith("::")) {
+    const raw = categoryTitle.slice(2);
+    if (raw === "uncategorized") return "";
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }
+  return categoryTitle;
+};
+
+const formatDateOnlyForCsv = (date: Date | string | null | undefined): string => {
+  if (!date) return "";
+  if (typeof date === "string") {
+    const m = /^(\d{4}-\d{2}-\d{2})/.exec(date);
+    return m ? m[1] : "";
+  }
+  if (Number.isNaN(date.getTime())) return "";
+  const yyyy = date.getUTCFullYear();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+export interface SerializableCsvProduct {
+  title: string;
+  quantity: string;
+  unit: string;
+  storageLocation: string;
+  categoryTitle: string | null;
+  inStock: boolean;
+  lowStock: boolean;
+  isStaple: boolean;
+  buyOnline: boolean;
+  store: string;
+  price: string;
+  productUrl: string;
+  expiresAt: Date | string | null;
+  notes: string;
+}
+
+export const serializeProductsToCsv = (
+  products: SerializableCsvProduct[],
+): string => {
+  const rows = products.map((p) =>
+    [
+      p.title,
+      p.quantity,
+      p.unit,
+      p.storageLocation,
+      formatCategoryForCsv(p.categoryTitle),
+      p.inStock ? "yes" : "no",
+      p.lowStock ? "yes" : "no",
+      p.isStaple ? "yes" : "no",
+      p.buyOnline ? "yes" : "no",
+      p.store,
+      p.price,
+      p.productUrl,
+      formatDateOnlyForCsv(p.expiresAt),
+      p.notes,
+    ]
+      .map(escapeCsvCell)
+      .join(","),
+  );
+  return `${[PRODUCTS_CSV_HEADERS.join(","), ...rows].join("\n")}\n`;
+};
+
+const parseRfc4180Csv = (text: string): string[][] => {
+  const cleaned = text.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleaned[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field.trim());
+      field = "";
+    } else if (ch === "\r") {
+      if (cleaned[i + 1] === "\n") i++;
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      field = "";
+    } else if (ch === "\n") {
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+
+  row.push(field.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+
+  return rows;
+};
+
+export interface ParseCsvProductsOptions {
+  defaultInStock?: boolean;
+  defaultIsStaple?: boolean;
+  defaultBuyOnline?: boolean;
+  defaultStorageLocation?: string;
+}
+
+export const parseProductsFromCsv = (
+  csvText: string,
+  options: ParseCsvProductsOptions = {},
+): ParsedMarkdownProduct[] => {
+  const defaultInStock = options.defaultInStock ?? true;
+  const defaultIsStaple = options.defaultIsStaple ?? false;
+  const defaultBuyOnline = options.defaultBuyOnline ?? false;
+  const defaultStorageLocation = (options.defaultStorageLocation ?? "").trim();
+
+  const rows = parseRfc4180Csv(csvText);
+  if (rows.length === 0) return [];
+
+  const firstRowNormalized = rows[0].map((h) =>
+    h.toLowerCase().replace(/[\s_-]+/g, ""),
+  );
+
+  const findCol = (aliases: string[]) =>
+    firstRowNormalized.findIndex((h) =>
+      aliases.some((alias) => h === alias || h.includes(alias)),
+    );
+
+  const titleCol = findCol(["title", "product", "item", "name", "ingredient"]);
+  const qtyCol = findCol(["quantity", "qty", "amount", "count"]);
+  const unitCol = findCol(["unit", "units", "size"]);
+  const locCol = findCol(["storagelocation", "location", "storage", "where"]);
+  const aisleCol = findCol(["aisle", "category", "section", "department"]);
+  const stockCol = findCol(["instock", "onhand", "stock", "status", "have"]);
+  const lowCol = findCol(["lowstock", "runninglow", "low"]);
+  const stapleCol = findCol(["isstaple", "staple", "essential"]);
+  const onlineCol = findCol(["buyonline", "online"]);
+  const storeCol = findCol(["store", "vendor", "shop", "merchant", "brand"]);
+  const priceCol = findCol(["price", "cost"]);
+  const urlCol = findCol(["producturl", "url", "link", "website"]);
+  const expCol = findCol(["expiresat", "expires", "expiry", "expiration", "bestby"]);
+  const notesCol = findCol(["notes", "note", "details", "description"]);
+
+  const hasHeaderRow =
+    titleCol >= 0 ||
+    qtyCol >= 0 ||
+    locCol >= 0 ||
+    aisleCol >= 0 ||
+    stockCol >= 0 ||
+    storeCol >= 0 ||
+    urlCol >= 0;
+
+  const effectiveTitleCol = titleCol >= 0 ? titleCol : 0;
+  const startRow = hasHeaderRow ? 1 : 0;
+
+  const results: ParsedMarkdownProduct[] = [];
+  const seenByKey = new Map<string, number>();
+
+  for (let i = startRow; i < rows.length; i++) {
+    const cells = rows[i];
+    const rawTitle = (cells[effectiveTitleCol] ?? "").trim();
+    if (!rawTitle) continue;
+
+    const title = rawTitle.slice(0, PRODUCT_TITLE_LENGTH_LIMIT);
+    const key = normalizeProductKey(title);
+    if (!key) continue;
+
+    let quantity = qtyCol >= 0 ? (cells[qtyCol] ?? "").trim() : "";
+    let unit = unitCol >= 0 ? (cells[unitCol] ?? "").trim() : "";
+    if (quantity && !unit) {
+      const parsedQty = parseQuantityAndUnit(quantity);
+      if (parsedQty) {
+        quantity = parsedQty.quantity;
+        unit = parsedQty.unit;
+      }
+    }
+
+    const storageLocation = (
+      (locCol >= 0 ? cells[locCol] : "") || defaultStorageLocation
+    )
+      .trim()
+      .slice(0, PRODUCT_STORAGE_LOCATION_LENGTH_LIMIT);
+
+    const rawAisle = aisleCol >= 0 ? (cells[aisleCol] ?? "").trim() : "";
+    const categoryTitle = rawAisle
+      ? (mapAisleLabel(rawAisle) ?? rawAisle)
+      : undefined;
+
+    const stockParsed =
+      stockCol >= 0 ? parseBooleanCell(cells[stockCol] ?? "") : {};
+    const inStock = stockParsed.inStock ?? defaultInStock;
+
+    const explicitLow =
+      lowCol >= 0 ? parseTruthyCell(cells[lowCol] ?? "") : false;
+    const lowStock = inStock && (stockParsed.lowStock || explicitLow);
+
+    const isStaple =
+      stapleCol >= 0
+        ? parseTruthyCell(cells[stapleCol] ?? "") || defaultIsStaple
+        : defaultIsStaple;
+
+    const productUrl = (urlCol >= 0 ? (cells[urlCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_URL_LENGTH_LIMIT);
+
+    const rawOnlineCell = onlineCol >= 0 ? (cells[onlineCol] ?? "").trim() : "";
+    let buyOnline = defaultBuyOnline;
+    if (rawOnlineCell) {
+      buyOnline = parseTruthyCell(rawOnlineCell);
+    } else if (productUrl) {
+      buyOnline = true;
+    }
+
+    const store = (storeCol >= 0 ? (cells[storeCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_STORE_LENGTH_LIMIT);
+    const price = (priceCol >= 0 ? (cells[priceCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_PRICE_LENGTH_LIMIT);
+
+    const rawExp = expCol >= 0 ? (cells[expCol] ?? "") : "";
+    const expMatch = /(\d{4}-\d{2}-\d{2})/.exec(rawExp);
+
+    const notes = (notesCol >= 0 ? (cells[notesCol] ?? "") : "")
+      .trim()
+      .slice(0, PRODUCT_NOTES_LENGTH_LIMIT);
+
+    const item: ParsedMarkdownProduct = {
+      title,
+      categoryTitle,
+      storageLocation,
+      inStock,
+      quantity: quantity.slice(0, PRODUCT_QUANTITY_LENGTH_LIMIT),
+      unit: unit.slice(0, PRODUCT_UNIT_LENGTH_LIMIT),
+      lowStock,
+      isStaple,
+      buyOnline,
+      store,
+      price,
+      productUrl,
+      expiresAt: expMatch ? expMatch[1] : null,
+      notes,
+    };
+
+    const existingIdx = seenByKey.get(key);
+    if (existingIdx !== undefined) {
+      results[existingIdx] = {
+        ...results[existingIdx],
+        ...item,
+      };
+    } else {
+      seenByKey.set(key, results.length);
+      results.push(item);
+    }
   }
 
   return results;

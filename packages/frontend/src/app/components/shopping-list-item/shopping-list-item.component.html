@@ -62,8 +62,23 @@
           <span>{{ ownerName }}</span>
         </p>
       }
+      @if (storeLabel) {
+        <p>{{ storeLabel }}</p>
+      }
     </div>
   </ion-checkbox>
+  @if (productUrl) {
+    <ion-button
+      slot="end"
+      fill="clear"
+      color="tertiary"
+      [attr.aria-label]="'pages.pantry.openProductLink' | translate"
+      [title]="'pages.pantry.openProductLink' | translate"
+      (click)="openProductUrl($event)"
+    >
+      <ion-icon slot="icon-only" icon="open-outline"></ion-icon>
+    </ion-button>
+  }
   @if (showDeleteButton) {
     <ion-button
       slot="end"

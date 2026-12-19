@@ -154,4 +154,14 @@ export class ProductsActionsService extends ActionsBase {
       errorHandlers,
     );
   }
+
+  scrapeProductsFromUrl(
+    input: RouterInputs["products"]["scrapeProductsFromUrl"],
+    errorHandlers?: ErrorHandlers,
+  ): Promise<RouterOutputs["products"]["scrapeProductsFromUrl"] | undefined> {
+    return this.passThrough(
+      () => this.trpc.products.scrapeProductsFromUrl.mutate(input),
+      errorHandlers,
+    );
+  }
 }

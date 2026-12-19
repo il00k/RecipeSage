@@ -640,6 +640,10 @@ model Product {
   unit            String    @default("") @db.VarChar(100)
   lowStock        Boolean   @default(false)
   isStaple        Boolean   @default(false)
+  buyOnline       Boolean   @default(false)
+  store           String    @default("") @db.VarChar(255)
+  price           String    @default("") @db.VarChar(64)
+  productUrl      String    @default("")
   expiresAt       DateTime? @db.Date
   notes           String    @default("")
   createdAt       DateTime  @default(now()) @db.Timestamptz(6)

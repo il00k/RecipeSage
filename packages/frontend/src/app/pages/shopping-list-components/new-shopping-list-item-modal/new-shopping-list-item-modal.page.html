@@ -81,6 +81,15 @@
                 {{ "pages.newShoppingListItem.inventoryFilterStaples" | translate }}
               </ion-label>
             </ion-chip>
+            <ion-chip
+              [color]="inventoryFilter() === 'online' ? 'tertiary' : undefined"
+              [outline]="inventoryFilter() !== 'online'"
+              (click)="inventoryFilter.set('online')"
+            >
+              <ion-label>
+                {{ "pages.pantry.badge.online" | translate }}
+              </ion-label>
+            </ion-chip>
           </div>
 
           @if (products() === undefined) {
@@ -129,6 +138,12 @@
                         {{ parseCategoryTitle(product.categoryTitle) }}
                         @if (product.storageLocation) {
                           <span> · {{ product.storageLocation }}</span>
+                        }
+                        @if (product.store) {
+                          <span> · {{ product.store }}</span>
+                        }
+                        @if (product.price) {
+                          <span> · {{ product.price }}</span>
                         }
                       </p>
                     </div>

@@ -97,6 +97,14 @@ export const updateProduct = authenticatedProcedure
         ...(input.unit !== undefined ? { unit: input.unit } : {}),
         lowStock: nextLowStock,
         ...(input.isStaple !== undefined ? { isStaple: input.isStaple } : {}),
+        ...(input.buyOnline !== undefined
+          ? { buyOnline: input.buyOnline }
+          : {}),
+        ...(input.store !== undefined ? { store: input.store } : {}),
+        ...(input.price !== undefined ? { price: input.price } : {}),
+        ...(input.productUrl !== undefined
+          ? { productUrl: input.productUrl }
+          : {}),
         ...(input.expiresAt !== undefined
           ? { expiresAt: parseDateOnly(input.expiresAt) }
           : {}),

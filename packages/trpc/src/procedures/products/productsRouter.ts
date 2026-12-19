@@ -6,6 +6,7 @@ import { updateProduct } from "./updateProduct";
 import { deleteProduct } from "./deleteProduct";
 import { deleteProducts } from "./deleteProducts";
 import { restockFromShoppingList } from "./restockFromShoppingList";
+import { scrapeProductsFromUrl } from "./scrapeProductsFromUrl";
 
 export const productsRouter = router({
   getProducts,
@@ -15,4 +16,5 @@ export const productsRouter = router({
   deleteProduct,
   deleteProducts,
   restockFromShoppingList,
+  scrapeProductsFromUrl,
 });

@@ -8,11 +8,19 @@
 
     <ion-buttons slot="end">
       <ion-button
-        [attr.aria-label]="'pages.pantry.importMarkdown' | translate"
-        [title]="'pages.pantry.importMarkdown' | translate"
-        (click)="openAddProductModal('markdown')"
+        [attr.aria-label]="'pages.pantry.importCsv' | translate"
+        [title]="'pages.pantry.importCsv' | translate"
+        (click)="openAddProductModal('csv')"
       >
         <ion-icon name="cloud-upload-outline" slot="icon-only"></ion-icon>
+      </ion-button>
+
+      <ion-button
+        [attr.aria-label]="'pages.pantry.scrapeWeb' | translate"
+        [title]="'pages.pantry.scrapeWeb' | translate"
+        (click)="openAddProductModal('web')"
+      >
+        <ion-icon name="globe-outline" slot="icon-only"></ion-icon>
       </ion-button>
 
       <ion-button
@@ -138,6 +146,20 @@
                 }}
               </ion-label>
             </ion-chip>
+            @if (onlineCount() > 0) {
+              <ion-chip
+                [color]="inventoryFilter() === 'online' ? 'tertiary' : undefined"
+                [outline]="inventoryFilter() !== 'online'"
+                (click)="inventoryFilter.set('online')"
+              >
+                <ion-label>
+                  {{
+                    "pages.pantry.filter.online"
+                      | translate: { count: onlineCount() }
+                  }}
+                </ion-label>
+              </ion-chip>
+            }
             <ion-chip
               [color]="inventoryFilter() === 'out' ? 'primary' : undefined"
               [outline]="inventoryFilter() !== 'out'"
@@ -306,9 +328,9 @@
               <ion-icon name="add-outline" slot="start"></ion-icon>
               <ion-label>{{ "pages.pantry.addProduct" | translate }}</ion-label>
             </ion-button>
-            <ion-button fill="outline" (click)="openAddProductModal('bulk')">
-              <ion-icon name="list-outline" slot="start"></ion-icon>
-              <ion-label>{{ "pages.pantry.quickBulkAdd" | translate }}</ion-label>
+            <ion-button fill="outline" (click)="openAddProductModal('csv')">
+              <ion-icon name="cloud-upload-outline" slot="start"></ion-icon>
+              <ion-label>{{ "pages.pantry.importCsv" | translate }}</ion-label>
             </ion-button>
             <ion-button
               fill="outline"
@@ -318,6 +340,10 @@
               <ion-label>{{
                 "pages.pantry.importMarkdown" | translate
               }}</ion-label>
+            </ion-button>
+            <ion-button fill="outline" (click)="openAddProductModal('web')">
+              <ion-icon name="globe-outline" slot="start"></ion-icon>
+              <ion-label>{{ "pages.pantry.scrapeWeb" | translate }}</ion-label>
             </ion-button>
           </div>
         </ion-label>
@@ -403,6 +429,11 @@
                           class="staple-icon"
                         ></ion-icon>
                       }
+                      @if (product.buyOnline) {
+                        <ion-badge color="tertiary" class="status-badge">
+                          {{ "pages.pantry.badge.online" | translate }}
+                        </ion-badge>
+                      }
                       @if (activeTab() === "products") {
                         @if (product.inStock && product.lowStock) {
                           <ion-badge color="warning" class="status-badge">
@@ -468,6 +499,12 @@
                           parseCategoryTitle(product.categoryTitle)
                         }}</span>
                       }
+                      @if (product.store) {
+                        <span> · {{ product.store }}</span>
+                      }
+                      @if (product.price) {
+                        <span> · {{ product.price }}</span>
+                      }
                     </p>
                     @if (product.notes) {
                       <p class="product-notes">{{ product.notes }}</p>
@@ -527,6 +564,24 @@
                         >
                           <ion-icon
                             name="alert-circle-outline"
+                            slot="icon-only"
+                          ></ion-icon>
+                        </ion-button>
+                      }
+
+                      @if (product.productUrl) {
+                        <ion-button
+                          fill="clear"
+                          size="small"
+                          color="tertiary"
+                          [attr.aria-label]="
+                            'pages.pantry.openProductLink' | translate
+                          "
+                          [title]="'pages.pantry.openProductLink' | translate"
+                          (click)="openProductUrl(product.productUrl, $event)"
+                        >
+                          <ion-icon
+                            name="open-outline"
                             slot="icon-only"
                           ></ion-icon>
                         </ion-button>

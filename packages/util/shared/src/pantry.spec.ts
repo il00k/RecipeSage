@@ -3,10 +3,13 @@ import {
   adjustProductQuantity,
   cleanRestockProductTitle,
   formatProductStockSummary,
+  generateProductsCsvTemplate,
   getProductExpiryStatus,
   matchIngredientToPantry,
   normalizeProductKey,
+  parseProductsFromCsv,
   parseProductsFromMarkdown,
+  serializeProductsToCsv,
   type PantryMatchCandidate,
 } from "./pantry";
 
@@ -196,6 +199,79 @@ describe("pantry utilities", () => {
       storageLocation: "Freezer",
       categoryTitle: "::meat",
       inStock: false,
+    });
+  });
+
+  it("generates a CSV template and round-trips through parseProductsFromCsv", () => {
+    const template = generateProductsCsvTemplate();
+    const parsed = parseProductsFromCsv(template);
+
+    expect(parsed).toHaveLength(3);
+    expect(parsed[0]).toMatchObject({
+      title: "Olive Oil",
+      quantity: "1",
+      unit: "bottle",
+      storageLocation: "Pantry",
+      categoryTitle: "::condiments",
+      inStock: true,
+      lowStock: false,
+      isStaple: true,
+      buyOnline: false,
+      store: "Costco",
+      price: "$14.99",
+      expiresAt: "2027-06-01",
+      notes: "Extra virgin",
+    });
+    expect(parsed[2]).toMatchObject({
+      title: "Smoked Paprika",
+      storageLocation: "Spice Rack",
+      categoryTitle: "::spices",
+      inStock: false,
+      isStaple: true,
+      buyOnline: true,
+      store: "Burlap & Barrel",
+      price: "$9.99",
+      productUrl: "https://www.burlapandbarrel.com/",
+    });
+  });
+
+  it("handles quoted commas and round-trips serializeProductsToCsv", () => {
+    const csv = serializeProductsToCsv([
+      {
+        title: "Beans, Heirloom Midnight",
+        quantity: "2",
+        unit: "lb",
+        storageLocation: "Pantry",
+        categoryTitle: "::grocery",
+        inStock: true,
+        lowStock: true,
+        isStaple: true,
+        buyOnline: true,
+        store: "Rancho Gordo",
+        price: "$7.95",
+        productUrl: "https://www.ranchogordo.com/products/midnight-black-beans",
+        expiresAt: new Date("2027-01-15T00:00:00.000Z"),
+        notes: 'Notes with, comma and "quotes"',
+      },
+    ]);
+
+    const parsed = parseProductsFromCsv(csv);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      title: "Beans, Heirloom Midnight",
+      quantity: "2",
+      unit: "lb",
+      storageLocation: "Pantry",
+      categoryTitle: "::grocery",
+      inStock: true,
+      lowStock: true,
+      isStaple: true,
+      buyOnline: true,
+      store: "Rancho Gordo",
+      price: "$7.95",
+      productUrl: "https://www.ranchogordo.com/products/midnight-black-beans",
+      expiresAt: "2027-01-15",
+      notes: 'Notes with, comma and "quotes"',
     });
   });
 });

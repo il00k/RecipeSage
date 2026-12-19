@@ -44,7 +44,7 @@ import {
 import { closeOutline, listOutline, star } from "ionicons/icons";
 import { addIcons } from "ionicons";
 
-type InventoryPickerFilter = "all" | "restock" | "staples";
+type InventoryPickerFilter = "all" | "restock" | "staples" | "online";
 
 @Component({
   standalone: true,
@@ -121,6 +121,8 @@ export class NewShoppingListItemModalPage {
       list = list.filter((p) => !p.inStock || p.lowStock);
     } else if (filter === "staples") {
       list = list.filter((p) => p.isStaple);
+    } else if (filter === "online") {
+      list = list.filter((p) => p.buyOnline);
     }
 
     if (query) {
@@ -130,6 +132,7 @@ export class NewShoppingListItemModalPage {
           p.title.toLowerCase().includes(query) ||
           aisle.includes(query) ||
           p.storageLocation.toLowerCase().includes(query) ||
+          p.store.toLowerCase().includes(query) ||
           p.notes.toLowerCase().includes(query)
         );
       });

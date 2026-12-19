@@ -49,7 +49,8 @@ import {
   chevronForward,
   closeOutline,
   cloudUploadOutline,
-  listOutline,
+  globeOutline,
+  openOutline,
   removeOutline,
   restaurantOutline,
   star,
@@ -71,12 +72,15 @@ import { LoadingService } from "../../services/loading.service";
 import { ServerActionsService } from "../../services/server-actions.service";
 import { RouteMap, UtilService } from "../../services/util.service";
 import { EventName, EventService } from "../../services/event.service";
-import { ProductModalPage } from "./product-modal/product-modal.page";
+import {
+  ProductModalPage,
+  type ProductModalMode,
+} from "./product-modal/product-modal.page";
 
 type PantryTab = "on-hand" | "products";
 type PantryGroupBy = "location" | "aisle" | "alpha";
 type OnHandFilter = "all" | "low" | "expiring" | `loc:${string}`;
-type InventoryFilter = "all" | "staples" | "out" | "low" | "in-stock";
+type InventoryFilter = "all" | "staples" | "online" | "out" | "low" | "in-stock";
 
 interface ProductGroup {
   key: string;
@@ -175,6 +179,9 @@ export class PantryPage {
   staplesCount = computed(
     () => (this.products() || []).filter((p) => p.isStaple).length,
   );
+  onlineCount = computed(
+    () => (this.products() || []).filter((p) => p.buyOnline).length,
+  );
   outOfStockCount = computed(
     () => (this.products() || []).filter((p) => !p.inStock).length,
   );
@@ -233,6 +240,8 @@ export class PantryPage {
       const filter = this.inventoryFilter();
       if (filter === "staples") {
         list = list.filter((p) => p.isStaple);
+      } else if (filter === "online") {
+        list = list.filter((p) => p.buyOnline);
       } else if (filter === "out") {
         list = list.filter((p) => !p.inStock);
       } else if (filter === "low") {
@@ -248,6 +257,8 @@ export class PantryPage {
         return (
           p.title.toLowerCase().includes(query) ||
           p.storageLocation.toLowerCase().includes(query) ||
+          p.store.toLowerCase().includes(query) ||
+          p.price.toLowerCase().includes(query) ||
           aisleLabel.includes(query) ||
           p.notes.toLowerCase().includes(query)
         );
@@ -327,7 +338,8 @@ export class PantryPage {
       chevronForward,
       closeOutline,
       cloudUploadOutline,
-      listOutline,
+      globeOutline,
+      openOutline,
       removeOutline,
       restaurantOutline,
       star,
@@ -423,15 +435,21 @@ export class PantryPage {
     return this.utilService.formatDate(date, { now: false });
   }
 
-  async openAddProductModal(
-    initialMode: "single" | "bulk" | "markdown" = "single",
-  ) {
+  openProductUrl(url: string, event: Event) {
+    event.stopPropagation();
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    window.open(trimmed, "_blank", "noopener,noreferrer");
+  }
+
+  async openAddProductModal(initialMode: ProductModalMode = "single") {
     const modal = await this.modalCtrl.create({
       component: ProductModalPage,
       componentProps: {
         defaultInStock: this.activeTab() === "on-hand",
         initialMode,
         existingLocations: this.allStorageLocations(),
+        existingProducts: this.products() || [],
       },
     });
     await modal.present();
@@ -448,6 +466,9 @@ export class PantryPage {
         duration: 3000,
       });
       toast.present();
+    }
+    if (data.addToShoppingListProducts?.length) {
+      await this.addProductsToShoppingList(data.addToShoppingListProducts);
     }
   }
 

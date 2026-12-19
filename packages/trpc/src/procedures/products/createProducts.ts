@@ -106,6 +106,10 @@ export const createProducts = authenticatedProcedure
           unit: entry.unit ?? "",
           lowStock: inStock ? (entry.lowStock ?? false) : false,
           isStaple: entry.isStaple ?? false,
+          buyOnline: entry.buyOnline ?? Boolean(entry.productUrl?.trim()),
+          store: entry.store ?? "",
+          price: entry.price ?? "",
+          productUrl: entry.productUrl ?? "",
           expiresAt: parseDateOnly(entry.expiresAt),
           notes: entry.notes ?? "",
         },
@@ -142,6 +146,19 @@ export const createProducts = authenticatedProcedure
       }
       if (entry.isStaple === true && !existing.isStaple) {
         updateData.isStaple = true;
+      }
+      if (entry.buyOnline === true && !existing.buyOnline) {
+        updateData.buyOnline = true;
+      }
+      if (entry.store && !existing.store) {
+        updateData.store = entry.store;
+      }
+      if (entry.price && !existing.price) {
+        updateData.price = entry.price;
+      }
+      if (entry.productUrl && !existing.productUrl) {
+        updateData.productUrl = entry.productUrl;
+        if (!existing.buyOnline) updateData.buyOnline = true;
       }
       if (entry.expiresAt && !existing.expiresAt) {
         updateData.expiresAt = parseDateOnly(entry.expiresAt);
