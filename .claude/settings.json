@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "Skill(omarchy)",
+      "Skill(omarchy *)",
+      "Skill(omarchy-contribute)",
+      "Skill(omarchy-contribute *)",
+      "Skill(omarchy-diagnose-crash)",
+      "Skill(omarchy-diagnose-crash *)",
+      "Skill(omarchy-make-app)",
+      "Skill(omarchy-make-app *)",
+      "Skill(omarchy-make-game)",
+      "Skill(omarchy-make-game *)",
+      "Skill(omarchy-make-plugin)",
+      "Skill(omarchy-make-plugin *)",
+      "Skill(omarchy-make-theme)",
+      "Skill(omarchy-make-theme *)"
+    ]
+  }
+}
