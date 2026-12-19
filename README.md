@@ -1,3 +1,19 @@
+> [!NOTE]
+> ### Personal Fork & Attribution Notice
+>
+> This repository (`il00k/RecipeSage`) is a **personal, modified fork** of [**RecipeSage**](https://github.com/julianpoy/RecipeSage), originally created and maintained by **Julian Poyourow ([`@julianpoy`](https://github.com/julianpoy))** ([recipesage.com](https://recipesage.com)).
+>
+> - **Original Author & Upstream Project:** All credit for RecipeSage goes to Julian Poyourow and the upstream RecipeSage contributors. Please visit [julianpoy/RecipeSage](https://github.com/julianpoy/RecipeSage) for the official project, documentation, and ways to support the original developer.
+> - **Modifications Notice (AGPL-3.0 §5):** Modified by Ryan Knox (`il00k`) on **2026-12-18 – 2026-12-19** to add personal self-hosted workflow enhancements listed below.
+> - **License & Branding:** This fork remains governed by the exact same terms in [LICENSE.md](./LICENSE.md) (GNU AGPL-3.0 with the upstream personal-use restriction). It is an independent personal fork and is not affiliated with, endorsed by, or claiming any trademark rights to the RecipeSage name or logos.
+>
+> #### Personal Enhancements in This Fork
+> - **Recipe Organization & Grouping** (`2026-12-18`): First-class `course`, `category`, `isFavorite`, and `lastViewedAt` fields across PostgreSQL/Prisma, tRPC, offline sync, exports, and MCP tools; My Recipes grouping bar (`All`, `Course`, `Category`, `Favorites`, `Last Viewed`, `Last Made`, `Rating`); sidebar Favorites & Recents shortcuts; and inline card/detail editing.
+> - **Pantry & Product Inventory** (`2026-12-19`): Unified `Product` catalog and Pantry (**On Hand** & **Product Inventory** tabs) with AI aisle auto-categorization, quantities/units with quick steppers, storage locations, low-stock & staple flags, expiration tracking, and **"What can I cook?"** integration with Search by Ingredients.
+> - **Bulk Import & Online Shopping** (`2026-12-19`): Downloadable CSV template, CSV export/import, Markdown (`.md`) file import, website product scraper (Shopify JSON, JSON-LD, Microdata/OpenGraph, and Gemini AI fallback) with per-item selection & on-hand toggles, Buy Online links/store/price fields, and two-way Shopping List / Pantry restocking and recipe ingredient matching.
+
+---
+
 <a href="https://recipesage.com"><img align="left" width="100" height="100" src="packages/frontend/src/assets/imgs/logo_green.png"></img></a>
 
 # RecipeSage - A Collaborative Recipe Keeper, Meal Planner, and Shopping List Organizer
