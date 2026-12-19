@@ -31,7 +31,7 @@ const SEARCH_DB_SAVE_TIMEOUT_SECONDS = 10;
  */
 const SEARCH_DB_SAVE_MAX_TIMEOUT_SECONDS = 120;
 
-const SEARCH_INDEX_VERSION = 3;
+const SEARCH_INDEX_VERSION = 4;
 
 const SEARCH_IDLE_SAVE_TIMEOUT_MS = 2000;
 
@@ -39,6 +39,8 @@ const SEARCH_RESULT_LIMIT = 500;
 
 const SEARCH_FIELD_BOOSTS = {
   title: 3,
+  course: 2,
+  category: 2,
   description: 2,
   ingredients: 2,
   source: 1,
@@ -135,6 +137,8 @@ export class SearchManager {
       recipeId: recipe.id,
       recipeTitle: recipe.title,
       title: recipe.title ?? "",
+      course: recipe.course ?? "",
+      category: recipe.category ?? "",
       description: recipe.description ?? "",
       ingredients: decodeBasicHtmlEntities(recipe.ingredients ?? ""),
       notes: decodeBasicHtmlEntities(recipe.notes ?? ""),

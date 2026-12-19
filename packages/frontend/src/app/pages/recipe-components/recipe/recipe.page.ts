@@ -18,6 +18,8 @@ import { WakeLockService } from "../../../services/wakelock.service";
 import { FullscreenService } from "../../../services/fullscreen.service";
 import { PreferencesService } from "../../../services/preferences.service";
 import {
+  DEFAULT_RECIPE_COURSES,
+  DEFAULT_RECIPE_CATEGORIES,
   RecipeDetailsPreferenceKey,
   ParsedInstruction,
   ParsedIngredient,
@@ -83,13 +85,18 @@ import {
   documentTextOutline,
   fitnessOutline,
   flashlightOutline,
+  folderOutline,
+  heart,
+  heartOutline,
   linkOutline,
   listOutline,
   optionsOutline,
   pinOutline,
   pricetagOutline,
   printOutline,
+  restaurantOutline,
   shareOutline,
+  timeOutline,
   trashOutline,
 } from "ionicons/icons";
 import { addIcons } from "ionicons";
@@ -175,6 +182,8 @@ export class RecipePage {
   > = {};
 
   ratingVisual = new Array<string>(5).fill("star-outline");
+  availableCourses: string[] = [...DEFAULT_RECIPE_COURSES];
+  availableCategories: string[] = [...DEFAULT_RECIPE_CATEGORIES];
 
   isLoggedIn: boolean = !!localStorage.getItem("token");
 
@@ -212,13 +221,18 @@ export class RecipePage {
       documentTextOutline,
       fitnessOutline,
       flashlightOutline,
+      folderOutline,
+      heart,
+      heartOutline,
       linkOutline,
       listOutline,
       optionsOutline,
       pinOutline,
       pricetagOutline,
       printOutline,
+      restaurantOutline,
       shareOutline,
+      timeOutline,
       trashOutline,
     });
     this.updateIsLoggedIn();
@@ -276,7 +290,26 @@ export class RecipePage {
   }
 
   async load() {
-    return Promise.all([this._loadRecipe(), this._loadSimilarRecipes()]);
+    return Promise.all([
+      this._loadRecipe(),
+      this._loadSimilarRecipes(),
+      this._loadFacets(),
+    ]);
+  }
+
+  async _loadFacets() {
+    if (!this.isLoggedIn) return;
+    const facets = await this.serverActionsService.recipes.getRecipeFacets(
+      undefined,
+      { 401: () => {} },
+    );
+    if (!facets) return;
+    this.availableCourses = Array.from(
+      new Set([...DEFAULT_RECIPE_COURSES, ...facets.courses]),
+    ).sort((a, b) => a.localeCompare(b));
+    this.availableCategories = Array.from(
+      new Set([...DEFAULT_RECIPE_CATEGORIES, ...facets.categories]),
+    ).sort((a, b) => a.localeCompare(b));
   }
 
   async _loadRecipe() {
@@ -329,6 +362,190 @@ export class RecipePage {
     this.applyScale();
 
     this.updateRatingVisual();
+
+    if (this.isLoggedIn && this.recipe) {
+      const viewedId = this.recipe.id;
+      void this.serverActionsService.recipes
+        .recordRecipeView({ id: viewedId })
+        .then((res) => {
+          if (res?.lastViewedAt && this.recipe?.id === viewedId) {
+            this.recipe.lastViewedAt = res.lastViewedAt;
+          }
+        });
+    }
+  }
+
+  async toggleFavorite() {
+    if (!this.recipe || !this.isOwner) return;
+    const nextValue = !this.recipe.isFavorite;
+    this.recipe.isFavorite = nextValue;
+    const response = await this.serverActionsService.recipes.updateRecipe({
+      id: this.recipe.id,
+      isFavorite: nextValue,
+    });
+    if (!response) {
+      this.recipe.isFavorite = !nextValue;
+    }
+  }
+
+  async updateRating(nextRating: number | null) {
+    if (!this.recipe || !this.isOwner) return;
+    const previous = this.recipe.rating;
+    this.recipe.rating = nextRating;
+    this.updateRatingVisual();
+    const response = await this.serverActionsService.recipes.updateRecipe({
+      id: this.recipe.id,
+      rating: nextRating,
+    });
+    if (!response) {
+      this.recipe.rating = previous;
+      this.updateRatingVisual();
+    }
+  }
+
+  async selectCourseOrCategory(field: "course" | "category") {
+    if (!this.recipe || !this.isOwner) return;
+    const isCourse = field === "course";
+    const currentValue = (isCourse ? this.recipe.course : this.recipe.category) || "";
+    const options = isCourse ? this.availableCourses : this.availableCategories;
+
+    const header = await this.translate
+      .get(
+        isCourse
+          ? "pages.recipeDetails.selectCourse.header"
+          : "pages.recipeDetails.selectCategory.header",
+      )
+      .toPromise();
+    const customLabel = await this.translate
+      .get("pages.recipeDetails.selectCustom")
+      .toPromise();
+    const clearLabel = await this.translate
+      .get("pages.recipeDetails.selectClear")
+      .toPromise();
+    const cancel = await this.translate.get("generic.cancel").toPromise();
+    const save = await this.translate.get("generic.save").toPromise();
+
+    const alert = await this.alertCtrl.create({
+      header,
+      inputs: options.map((opt) => ({
+        name: field,
+        type: "radio" as const,
+        label: opt,
+        value: opt,
+        checked: opt === currentValue,
+      })),
+      buttons: [
+        {
+          text: cancel,
+          role: "cancel",
+        },
+        ...(currentValue
+          ? [
+              {
+                text: clearLabel,
+                handler: () => {
+                  void this.saveCourseOrCategory(field, "");
+                },
+              },
+            ]
+          : []),
+        {
+          text: customLabel,
+          handler: () => {
+            void this.promptCustomCourseOrCategory(field);
+          },
+        },
+        {
+          text: save,
+          handler: (selected: string) => {
+            if (typeof selected === "string") {
+              void this.saveCourseOrCategory(field, selected);
+            }
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  private async promptCustomCourseOrCategory(field: "course" | "category") {
+    if (!this.recipe || !this.isOwner) return;
+    const isCourse = field === "course";
+    const currentValue = (isCourse ? this.recipe.course : this.recipe.category) || "";
+    const header = await this.translate
+      .get(
+        isCourse
+          ? "pages.recipeDetails.customCourse.header"
+          : "pages.recipeDetails.customCategory.header",
+      )
+      .toPromise();
+    const placeholder = await this.translate
+      .get(
+        isCourse
+          ? "pages.editRecipe.input.course"
+          : "pages.editRecipe.input.category",
+      )
+      .toPromise();
+    const cancel = await this.translate.get("generic.cancel").toPromise();
+    const save = await this.translate.get("generic.save").toPromise();
+
+    const prompt = await this.alertCtrl.create({
+      header,
+      inputs: [
+        {
+          name: "value",
+          type: "text",
+          value: currentValue,
+          placeholder,
+        },
+      ],
+      buttons: [
+        { text: cancel, role: "cancel" },
+        {
+          text: save,
+          handler: ({ value }) => {
+            void this.saveCourseOrCategory(field, (value || "").trim());
+          },
+        },
+      ],
+    });
+    await prompt.present();
+  }
+
+  private async saveCourseOrCategory(
+    field: "course" | "category",
+    value: string,
+  ) {
+    if (!this.recipe || !this.isOwner) return;
+    const trimmed = value.trim();
+    const previous = field === "course" ? this.recipe.course : this.recipe.category;
+    if (field === "course") this.recipe.course = trimmed;
+    else this.recipe.category = trimmed;
+
+    const response = await this.serverActionsService.recipes.updateRecipe({
+      id: this.recipe.id,
+      ...(field === "course" ? { course: trimmed } : { category: trimmed }),
+    });
+    if (!response) {
+      if (field === "course") this.recipe.course = previous;
+      else this.recipe.category = previous;
+      return;
+    }
+
+    if (trimmed) {
+      if (field === "course" && !this.availableCourses.includes(trimmed)) {
+        this.availableCourses = [...this.availableCourses, trimmed].sort(
+          (a, b) => a.localeCompare(b),
+        );
+      } else if (
+        field === "category" &&
+        !this.availableCategories.includes(trimmed)
+      ) {
+        this.availableCategories = [...this.availableCategories, trimmed].sort(
+          (a, b) => a.localeCompare(b),
+        );
+      }
+    }
   }
 
   recipeLabelsForGroupId(labelGroupId: string | null) {
@@ -793,6 +1010,9 @@ export class RecipePage {
       ingredients: decodeBasicHtmlEntities(this.recipe.ingredients),
       instructions: decodeBasicHtmlEntities(this.recipe.instructions),
       rating: this.recipe.rating || null,
+      course: this.recipe.course || "",
+      category: this.recipe.category || "",
+      isFavorite: this.recipe.isFavorite || false,
       folder: this.recipe.folder as "main" | "inbox",
       labelIds,
       imageIds: this.recipe.recipeImages.map(

@@ -91,6 +91,20 @@ const recipeFieldsShape = {
     .nullable()
     .optional()
     .describe("Star rating from 1 to 5, or null for no rating"),
+  course: z
+    .string()
+    .max(255)
+    .optional()
+    .describe('Recipe course, e.g. "Appetizer", "Main Dish", "Dessert"'),
+  category: z
+    .string()
+    .max(255)
+    .optional()
+    .describe('Recipe category, e.g. "Bread", "Pasta", "Chili"'),
+  isFavorite: z
+    .boolean()
+    .optional()
+    .describe("Whether the recipe is marked as a favorite"),
   lastMadeAt: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -118,6 +132,18 @@ export const registerRecipeTools = (context: McpToolContext) => {
             .array(z.string())
             .optional()
             .describe("Only include recipes with these label titles"),
+          courses: z
+            .array(z.string())
+            .optional()
+            .describe("Only include recipes in these courses"),
+          categories: z
+            .array(z.string())
+            .optional()
+            .describe("Only include recipes in these categories"),
+          favoritesOnly: z
+            .boolean()
+            .optional()
+            .describe("When true, only include favorited recipes"),
         }),
         annotations: {
           readOnlyHint: true,
@@ -130,6 +156,9 @@ export const registerRecipeTools = (context: McpToolContext) => {
             searchTerm: args.query,
             folder: args.folder ?? "main",
             labels: args.labels,
+            courses: args.courses,
+            categories: args.categories,
+            favoritesOnly: args.favoritesOnly,
           });
 
           return {
@@ -163,8 +192,29 @@ export const registerRecipeTools = (context: McpToolContext) => {
             .array(z.number().int().min(1).max(5))
             .optional()
             .describe("Only include recipes with one of these star ratings"),
+          courses: z
+            .array(z.string())
+            .optional()
+            .describe("Only include recipes in these courses"),
+          categories: z
+            .array(z.string())
+            .optional()
+            .describe("Only include recipes in these categories"),
+          favoritesOnly: z
+            .boolean()
+            .optional()
+            .describe("When true, only include favorited recipes"),
           orderBy: z
-            .enum(["title", "createdAt", "updatedAt", "lastMadeAt"])
+            .enum([
+              "title",
+              "createdAt",
+              "updatedAt",
+              "lastMadeAt",
+              "lastViewedAt",
+              "rating",
+              "course",
+              "category",
+            ])
             .optional(),
           orderDirection: z.enum(["asc", "desc"]).optional(),
           offset: z.number().int().min(0).optional(),
@@ -182,6 +232,9 @@ export const registerRecipeTools = (context: McpToolContext) => {
             labels: args.labels,
             labelIntersection: args.labelIntersection,
             ratings: args.ratings,
+            courses: args.courses,
+            categories: args.categories,
+            favoritesOnly: args.favoritesOnly,
             orderBy: args.orderBy ?? "title",
             orderDirection: args.orderDirection ?? "asc",
             offset: args.offset ?? 0,
@@ -322,6 +375,9 @@ export const registerRecipeTools = (context: McpToolContext) => {
             ingredients: args.ingredients ?? "",
             instructions: args.instructions ?? "",
             rating: args.rating ?? null,
+            course: args.course ?? "",
+            category: args.category ?? "",
+            isFavorite: args.isFavorite ?? false,
             lastMadeAt: args.lastMadeAt,
             folder: "main",
             labelIds,
@@ -424,6 +480,13 @@ export const registerRecipeTools = (context: McpToolContext) => {
             ingredients: args.ingredients ?? existing.ingredients,
             instructions: args.instructions ?? existing.instructions,
             rating: args.rating === undefined ? existing.rating : args.rating,
+            course: args.course === undefined ? existing.course : args.course,
+            category:
+              args.category === undefined ? existing.category : args.category,
+            isFavorite:
+              args.isFavorite === undefined
+                ? existing.isFavorite
+                : args.isFavorite,
             lastMadeAt:
               args.lastMadeAt === undefined
                 ? existing.lastMadeAt
@@ -548,6 +611,8 @@ export const registerRecipeTools = (context: McpToolContext) => {
             ingredients: clipped.ingredients ?? "",
             instructions: clipped.instructions ?? "",
             rating: null,
+            course: clipped.course ?? "",
+            category: clipped.category ?? "",
             folder: "main",
             labelIds,
             imageIds,

@@ -13,6 +13,9 @@ export interface StandardizedRecipeImportEntryForWeb {
     ingredients?: string;
     instructions?: string;
     folder?: string;
+    course?: string;
+    category?: string;
+    isFavorite?: boolean;
     rating?: number;
     lastMadeAt?: string | null;
     nutritionInfo?: string;
@@ -53,6 +56,9 @@ export const standardizedRecipeImportEntryForWebSchema = z.object({
     ingredients: z.string().optional(),
     instructions: z.string().optional(),
     folder: z.string().optional(),
+    course: z.string().optional(),
+    category: z.string().optional(),
+    isFavorite: z.boolean().optional(),
     rating: z.number().optional(),
     lastMadeAt: z
       .string()

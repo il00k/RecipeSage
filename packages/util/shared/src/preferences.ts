@@ -69,6 +69,16 @@ export enum MyRecipesViewTypeOptions {
   Compact = "compact",
 }
 
+export enum MyRecipesGroupByOptions {
+  None = "none",
+  Course = "course",
+  Category = "category",
+  Favorites = "favorites",
+  LastViewed = "lastViewed",
+  LastMade = "lastMade",
+  Rating = "rating",
+}
+
 export enum MyRecipesSortOptions {
   TitleAsc = "title",
   CreatedAtDesc = "-createdAt",
@@ -77,6 +87,10 @@ export enum MyRecipesSortOptions {
   UpdatedAtAsc = "updatedAt",
   LastMadeAtDesc = "-lastMadeAt",
   LastMadeAtAsc = "lastMadeAt",
+  LastViewedAtDesc = "-lastViewedAt",
+  LastViewedAtAsc = "lastViewedAt",
+  RatingDesc = "-rating",
+  RatingAsc = "rating",
 }
 
 export enum MyRecipesIncludeFriendsOptions {
@@ -142,8 +156,14 @@ export enum MyRecipesPreferenceKey {
   ShowSource = "myRecipes.showSource",
   ShowRecipeDescription = "myRecipes.showRecipeDescription",
   ShowRating = "myRecipes.showRating",
+  ShowCourse = "myRecipes.showCourse",
+  ShowCategory = "myRecipes.showCategory",
+  ShowFavorite = "myRecipes.showFavorite",
+  ShowLastMade = "myRecipes.showLastMade",
+  ShowLastViewed = "myRecipes.showLastViewed",
   ViewType = "myRecipes.viewType",
   SortBy = "myRecipes.sortBy",
+  GroupBy = "myRecipes.groupBy",
   IncludeFriends = "myRecipes.includeFriends",
 }
 
@@ -201,8 +221,14 @@ export interface AppPreferenceTypes {
   [MyRecipesPreferenceKey.ShowSource]: boolean;
   [MyRecipesPreferenceKey.ShowRecipeDescription]: boolean;
   [MyRecipesPreferenceKey.ShowRating]: boolean;
+  [MyRecipesPreferenceKey.ShowCourse]: boolean;
+  [MyRecipesPreferenceKey.ShowCategory]: boolean;
+  [MyRecipesPreferenceKey.ShowFavorite]: boolean;
+  [MyRecipesPreferenceKey.ShowLastMade]: boolean;
+  [MyRecipesPreferenceKey.ShowLastViewed]: boolean;
   [MyRecipesPreferenceKey.ViewType]: MyRecipesViewTypeOptions;
   [MyRecipesPreferenceKey.SortBy]: MyRecipesSortOptions;
+  [MyRecipesPreferenceKey.GroupBy]: MyRecipesGroupByOptions;
   [MyRecipesPreferenceKey.IncludeFriends]: MyRecipesIncludeFriendsOptions;
 
   [RecipeDetailsPreferenceKey.EnableWakeLock]: boolean;

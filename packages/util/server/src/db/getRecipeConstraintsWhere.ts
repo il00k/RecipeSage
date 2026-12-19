@@ -18,6 +18,11 @@ export const getRecipeConstraintsWhere = async (
     labels: _labels,
     labelIntersection,
     ratings,
+    courses,
+    categories,
+    favoritesOnly,
+    hasLastViewed,
+    hasLastMade,
     nutritionFilter,
   } = constraints;
 
@@ -63,6 +68,36 @@ export const getRecipeConstraintsWhere = async (
         ? { OR: usableRatings.map((rating) => ({ rating })) }
         : { rating: { in: [] } },
     );
+  }
+
+  if (courses?.length) {
+    where.AND.push({
+      course: { in: courses },
+    });
+  }
+
+  if (categories?.length) {
+    where.AND.push({
+      category: { in: categories },
+    });
+  }
+
+  if (favoritesOnly) {
+    where.AND.push({
+      isFavorite: true,
+    });
+  }
+
+  if (hasLastViewed) {
+    where.AND.push({
+      lastViewedAt: { not: null },
+    });
+  }
+
+  if (hasLastMade) {
+    where.AND.push({
+      lastMadeAt: { not: null },
+    });
   }
 
   const addNutritionFilter = (

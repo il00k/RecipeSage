@@ -37,11 +37,16 @@ async function* process(
       Source: ${recipe.source}
       Url: ${recipe.url}
       Folder: ${recipe.folder}
+      Course: ${recipe.course}
+      Category: ${recipe.category}
+      Favorite: ${recipe.isFavorite ? "Yes" : "No"}
       Ingredients: ${recipe.ingredients}
       Instructions: ${stripImageTokens(recipe.instructions)}
       Notes: ${stripImageTokens(recipe.notes)}
       CreatedAt: ${recipe.createdAt}
       UpdatedAt: ${recipe.updatedAt}
+      LastMadeAt: ${recipe.lastMadeAt ?? ""}
+      LastViewedAt: ${recipe.lastViewedAt ?? ""}
       Rating: ${recipe.rating}
       NutritionServingSize: ${recipe.nutritionServingSize}
       NutritionCalories: ${recipe.nutritionCalories}

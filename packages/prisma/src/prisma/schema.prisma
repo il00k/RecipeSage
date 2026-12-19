@@ -357,10 +357,14 @@ model Recipe {
   ingredients                 String                   @default("")
   instructions                String                   @default("")
   folder                      String                   @db.VarChar(255)
+  course                      String                   @default("") @db.VarChar(255)
+  category                    String                   @default("") @db.VarChar(255)
+  isFavorite                  Boolean                  @default(false)
   createdAt                   DateTime                 @default(now()) @db.Timestamptz(6)
   updatedAt                   DateTime                 @updatedAt @db.Timestamptz(6)
   indexedAt                   DateTime?                @db.Timestamptz(6)
   lastMadeAt                  DateTime?                @db.Date
+  lastViewedAt                DateTime?                @db.Timestamptz(6)
   rating                      Int?
   nutritionServingSize        String?
   nutritionCalories           Float?
@@ -402,6 +406,10 @@ model Recipe {
   @@index([userId, folder, createdAt(sort: Desc)], map: "recipes_user_folder_created_at")
   @@index([userId, folder, updatedAt(sort: Desc), id], map: "recipes_user_folder_updated_at")
   @@index([userId, folder, title], map: "recipes_user_folder_title")
+  @@index([userId, folder, isFavorite], map: "recipes_user_folder_is_favorite")
+  @@index([userId, folder, lastViewedAt(sort: Desc)], map: "recipes_user_folder_last_viewed_at")
+  @@index([userId, folder, course], map: "recipes_user_folder_course")
+  @@index([userId, folder, category], map: "recipes_user_folder_category")
   @@index([userId(ops: raw("uuid_ops")), tsv], type: Gin, map: "recipes_user_tsv_idx")
   @@map("Recipes")
 }

@@ -18,6 +18,11 @@ export const getRecipeConstraintsSql = async (
     labels: _labels,
     labelIntersection,
     ratings,
+    courses,
+    categories,
+    favoritesOnly,
+    hasLastViewed,
+    hasLastMade,
     nutritionFilter,
   } = constraints;
 
@@ -59,6 +64,28 @@ export const getRecipeConstraintsSql = async (
         ? Prisma.sql`(${Prisma.join(ors, " OR ")})`
         : Prisma.sql`false`,
     );
+  }
+
+  if (courses?.length) {
+    conditions.push(Prisma.sql`"Recipes".course = ANY(${courses}::text[])`);
+  }
+
+  if (categories?.length) {
+    conditions.push(
+      Prisma.sql`"Recipes".category = ANY(${categories}::text[])`,
+    );
+  }
+
+  if (favoritesOnly) {
+    conditions.push(Prisma.sql`"Recipes"."isFavorite" = true`);
+  }
+
+  if (hasLastViewed) {
+    conditions.push(Prisma.sql`"Recipes"."lastViewedAt" IS NOT NULL`);
+  }
+
+  if (hasLastMade) {
+    conditions.push(Prisma.sql`"Recipes"."lastMadeAt" IS NOT NULL`);
   }
 
   const addNutritionFilter = (

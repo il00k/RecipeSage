@@ -101,6 +101,21 @@ export class HomeSearchFilterPopoverPage {
   })
   nutritionFilter!: NutritionFilter;
 
+  @Input()
+  availableCourses: string[] = [];
+
+  @Input()
+  selectedCourses: string[] = [];
+
+  @Input()
+  availableCategories: string[] = [];
+
+  @Input()
+  selectedCategories: string[] = [];
+
+  @Input()
+  favoritesOnly = false;
+
   savePreferences(refreshSearch?: boolean) {
     this.preferencesService.save();
 
@@ -113,7 +128,74 @@ export class HomeSearchFilterPopoverPage {
       ratingFilter: this.ratingFilter,
       selectedLabels: this.selectedLabels,
       nutritionFilter: this.nutritionFilter,
+      selectedCourses: this.selectedCourses,
+      selectedCategories: this.selectedCategories,
+      favoritesOnly: this.favoritesOnly,
     });
+  }
+
+  toggleFavoritesOnly() {
+    this.dismiss(true);
+  }
+
+  async openCourseFilter() {
+    const nullMessage = await this.translate
+      .get("pages.homeSearchFilterPopover.courseNull")
+      .toPromise();
+
+    const ungroupedOptions: ResettableSelectOption[] =
+      this.availableCourses.map((course) => ({
+        title: course,
+        value: course,
+        selected: this.selectedCourses.includes(course),
+      }));
+
+    const coursePopover = await this.popoverCtrl.create({
+      component: ResettableSelectPopoverPage,
+      componentProps: {
+        ungroupedOptions,
+        groupedOptions: {},
+        nullMessage,
+      },
+    });
+    coursePopover.onDidDismiss().then(({ data }) => {
+      if (!data) return;
+      this.selectedCourses = [...(data.selectedLabels || [])];
+      setTimeout(() => {
+        this.dismiss(true);
+      });
+    });
+    coursePopover.present();
+  }
+
+  async openCategoryFilter() {
+    const nullMessage = await this.translate
+      .get("pages.homeSearchFilterPopover.categoryNull")
+      .toPromise();
+
+    const ungroupedOptions: ResettableSelectOption[] =
+      this.availableCategories.map((category) => ({
+        title: category,
+        value: category,
+        selected: this.selectedCategories.includes(category),
+      }));
+
+    const categoryPopover = await this.popoverCtrl.create({
+      component: ResettableSelectPopoverPage,
+      componentProps: {
+        ungroupedOptions,
+        groupedOptions: {},
+        nullMessage,
+      },
+    });
+    categoryPopover.onDidDismiss().then(({ data }) => {
+      if (!data) return;
+      this.selectedCategories = [...(data.selectedLabels || [])];
+      setTimeout(() => {
+        this.dismiss(true);
+      });
+    });
+    categoryPopover.present();
   }
 
   get nutritionFilterActiveCount(): number {

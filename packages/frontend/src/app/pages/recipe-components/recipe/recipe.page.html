@@ -7,6 +7,23 @@
     <ion-title> {{ "pages.recipeDetails.pageTitle" | translate }} </ion-title>
 
     <ion-buttons slot="end">
+      @if (recipe && isOwner) {
+        <ion-button
+          (click)="toggleFavorite()"
+          [attr.aria-label]="
+            (recipe.isFavorite
+              ? 'pages.home.recipe.unfavorite'
+              : 'pages.home.recipe.favorite'
+            ) | translate
+          "
+        >
+          <ion-icon
+            [name]="recipe.isFavorite ? 'heart' : 'heart-outline'"
+            [color]="recipe.isFavorite ? 'danger' : undefined"
+            slot="icon-only"
+          ></ion-icon>
+        </ion-button>
+      }
       <ion-button [disabled]="!recipe" (click)="presentPopover($event)">
         <ion-icon name="options-outline" slot="icon-only"></ion-icon>
       </ion-button>
@@ -174,6 +191,114 @@
             {{ "pages.recipeDetails.sentByAction" | translate }}<br /><br />
           </p>
         </ion-item>
+      }
+      @if (
+        isOwner ||
+        recipe.course ||
+        recipe.category ||
+        recipe.isFavorite ||
+        recipe.lastMadeAt ||
+        recipe.lastViewedAt
+      ) {
+        <div class="recipe-org-bar">
+          @if (isOwner || recipe.course) {
+            <button
+              type="button"
+              class="org-pill"
+              [class.filled]="!!recipe.course"
+              [class.clickable]="isOwner"
+              [disabled]="!isOwner"
+              (click)="selectCourseOrCategory('course')"
+            >
+              <ion-icon name="restaurant-outline" aria-hidden="true"></ion-icon>
+              <span>
+                {{
+                  recipe.course ||
+                    ("pages.recipeDetails.setCourse" | translate)
+                }}
+              </span>
+            </button>
+          }
+          @if (isOwner || recipe.category) {
+            <button
+              type="button"
+              class="org-pill"
+              [class.filled]="!!recipe.category"
+              [class.clickable]="isOwner"
+              [disabled]="!isOwner"
+              (click)="selectCourseOrCategory('category')"
+            >
+              <ion-icon name="folder-outline" aria-hidden="true"></ion-icon>
+              <span>
+                {{
+                  recipe.category ||
+                    ("pages.recipeDetails.setCategory" | translate)
+                }}
+              </span>
+            </button>
+          }
+          @if (isOwner || recipe.isFavorite) {
+            <button
+              type="button"
+              class="org-pill org-pill-favorite"
+              [class.is-favorite]="recipe.isFavorite"
+              [class.clickable]="isOwner"
+              [disabled]="!isOwner"
+              (click)="toggleFavorite()"
+            >
+              <ion-icon
+                [name]="recipe.isFavorite ? 'heart' : 'heart-outline'"
+                aria-hidden="true"
+              ></ion-icon>
+              <span>
+                {{
+                  (recipe.isFavorite
+                    ? "pages.recipeDetails.favorited"
+                    : "pages.recipeDetails.favorite"
+                  ) | translate
+                }}
+              </span>
+            </button>
+          }
+          @if (isOwner) {
+            <div class="org-pill org-pill-rating">
+              <rating
+                [rating]="recipe.rating"
+                [enableEdit]="true"
+                (ratingChanged)="updateRating($event)"
+              ></rating>
+            </div>
+          }
+          @if (isOwner || recipe.lastMadeAt) {
+            <button
+              type="button"
+              class="org-pill"
+              [class.filled]="!!recipe.lastMadeAt"
+              [class.clickable]="isOwner"
+              [disabled]="!isOwner"
+              (click)="setLastMadeToday()"
+            >
+              <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+              <span>
+                @if (recipe.lastMadeAt) {
+                  {{ "pages.recipeDetails.lastMadeAt" | translate }}
+                  {{ formatDate(recipe.lastMadeAt) }}
+                } @else {
+                  {{ "pages.recipeDetails.markMadeToday" | translate }}
+                }
+              </span>
+            </button>
+          }
+          @if (recipe.lastViewedAt) {
+            <span class="org-pill org-pill-static">
+              <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+              <span>
+                {{ "pages.recipeDetails.lastViewedAt" | translate }}
+                {{ prettyDateTime(recipe.lastViewedAt) }}
+              </span>
+            </span>
+          }
+        </div>
       }
       <br />
       <ingredients-instructions-layout>
@@ -843,6 +968,11 @@
                 <br />
                 {{ "pages.recipeDetails.lastMadeAt" | translate }}
                 {{ formatDate(recipe.lastMadeAt) }}
+              }
+              @if (recipe.lastViewedAt) {
+                <br />
+                {{ "pages.recipeDetails.lastViewedAt" | translate }}
+                {{ prettyDateTime(recipe.lastViewedAt) }}
               }
             </i>
           </p>

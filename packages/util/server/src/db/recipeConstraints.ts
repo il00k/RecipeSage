@@ -9,5 +9,10 @@ export interface RecipeConstraints {
   labels?: string[];
   labelIntersection?: boolean;
   ratings?: (number | null)[];
+  courses?: string[];
+  categories?: string[];
+  favoritesOnly?: boolean;
+  hasLastViewed?: boolean;
+  hasLastMade?: boolean;
   nutritionFilter?: NutritionFilter;
 }

@@ -30,9 +30,42 @@
     <div></div>
   }
   <div class="recipe-item-content">
-    <h2 dir="auto">{{ recipe.title }}</h2>
+    <div class="recipe-item-title-row">
+      <h2 dir="auto">{{ recipe.title }}</h2>
+      @if (showFavorite && (canToggleFavorite || recipe.isFavorite)) {
+        <button
+          type="button"
+          class="favorite-btn"
+          [class.is-favorite]="recipe.isFavorite"
+          [disabled]="!canToggleFavorite"
+          [attr.aria-label]="
+            (recipe.isFavorite
+              ? 'pages.home.recipe.unfavorite'
+              : 'pages.home.recipe.favorite'
+            ) | translate
+          "
+          (click)="onFavoriteClick($event)"
+        >
+          <ion-icon
+            [name]="recipe.isFavorite ? 'heart' : 'heart-outline'"
+          ></ion-icon>
+        </button>
+      }
+    </div>
     <div class="recipe-item-content-meta">
       <ng-content select="[recipeMeta]"></ng-content>
+      @if (
+        (showCourse && recipe.course) || (showCategory && recipe.category)
+      ) {
+        <div class="org-tags">
+          @if (showCourse && recipe.course) {
+            <span class="org-tag org-tag-course">{{ recipe.course }}</span>
+          }
+          @if (showCategory && recipe.category) {
+            <span class="org-tag org-tag-category">{{ recipe.category }}</span>
+          }
+        </div>
+      }
       @if (showDescription && recipe.description.length) {
         <p class="description" dir="auto">{{ recipe.description }}</p>
       }
@@ -67,6 +100,33 @@
       }
       @if (showRating && recipe.rating) {
         <rating [rating]="recipe.rating"></rating>
+      }
+      @if (
+        (showLastMade && recipe.lastMadeAt) ||
+        (showLastViewed && recipe.lastViewedAt)
+      ) {
+        <p class="date-meta">
+          @if (showLastMade && recipe.lastMadeAt) {
+            <span>
+              {{ "pages.home.recipe.lastMade" | translate }}
+              {{ formatDate(recipe.lastMadeAt) }}
+            </span>
+          }
+          @if (
+            showLastMade &&
+            recipe.lastMadeAt &&
+            showLastViewed &&
+            recipe.lastViewedAt
+          ) {
+            <span> · </span>
+          }
+          @if (showLastViewed && recipe.lastViewedAt) {
+            <span>
+              {{ "pages.home.recipe.lastViewed" | translate }}
+              {{ formatDate(recipe.lastViewedAt) }}
+            </span>
+          }
+        </p>
       }
     </div>
   </div>

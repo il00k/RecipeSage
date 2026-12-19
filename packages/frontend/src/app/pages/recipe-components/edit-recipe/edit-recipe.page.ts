@@ -33,6 +33,8 @@ import { CapabilitiesService } from "../../../services/capabilities.service";
 import { ImageService } from "../../../services/image.service";
 import { PreferencesService } from "../../../services/preferences.service";
 import {
+  DEFAULT_RECIPE_COURSES,
+  DEFAULT_RECIPE_CATEGORIES,
   RecipeDetailsPreferenceKey,
   cleanLabelTitle,
   decodeBasicHtmlEntities,
@@ -94,6 +96,8 @@ import {
   closeOutline,
   cutOutline,
   documentTextOutline,
+  heart,
+  heartOutline,
   linkOutline,
   optionsOutline,
 } from "ionicons/icons";
@@ -171,6 +175,9 @@ export class EditRecipePage {
   recipe: Partial<RecipeSummary> = {
     title: "",
     description: "",
+    course: "",
+    category: "",
+    isFavorite: false,
     yield: "",
     activeTime: "",
     totalTime: "",
@@ -180,6 +187,9 @@ export class EditRecipePage {
     ingredients: "",
     instructions: "",
   };
+
+  availableCourses: string[] = [...DEFAULT_RECIPE_COURSES];
+  availableCategories: string[] = [...DEFAULT_RECIPE_CATEGORIES];
 
   images: ImageSummary[] = [];
   labels: LabelSummary[] = [];
@@ -201,6 +211,8 @@ export class EditRecipePage {
       closeOutline,
       cutOutline,
       documentTextOutline,
+      heart,
+      heartOutline,
       linkOutline,
       optionsOutline,
     });
@@ -253,6 +265,7 @@ export class EditRecipePage {
       this._loadRecipe(),
       this._loadLabels(),
       this._loadLabelGroups(),
+      this._loadFacets(),
     ]);
 
     const labelsById = this.labels.reduce(
@@ -313,6 +326,20 @@ export class EditRecipePage {
         a.title.localeCompare(b.title),
       );
     }
+  }
+
+  async _loadFacets() {
+    const facets = await this.serverActionsService.recipes.getRecipeFacets(
+      undefined,
+      { 401: () => {} },
+    );
+    if (!facets) return;
+    this.availableCourses = Array.from(
+      new Set([...DEFAULT_RECIPE_COURSES, ...facets.courses]),
+    ).sort((a, b) => a.localeCompare(b));
+    this.availableCategories = Array.from(
+      new Set([...DEFAULT_RECIPE_CATEGORIES, ...facets.categories]),
+    ).sort((a, b) => a.localeCompare(b));
   }
 
   labelsForGroupId(labels: LabelSummary[], labelGroupId: string | null) {
@@ -924,6 +951,9 @@ export class EditRecipePage {
       ingredients: this.recipe.ingredients || "",
       instructions: this.recipe.instructions || "",
       rating: this.recipe.rating || null,
+      course: (this.recipe.course || "").trim(),
+      category: (this.recipe.category || "").trim(),
+      isFavorite: !!this.recipe.isFavorite,
       folder: "main",
       imageIds: this.images.map((image) => image.id),
       labelIds: this.selectedLabels.map((label) => label.id),
@@ -985,6 +1015,9 @@ export class EditRecipePage {
       ingredients: this.recipe.ingredients || "",
       instructions: this.recipe.instructions || "",
       rating: this.recipe.rating || null,
+      course: (this.recipe.course || "").trim(),
+      category: (this.recipe.category || "").trim(),
+      isFavorite: !!this.recipe.isFavorite,
       folder: "main",
       imageIds: this.images.map((image) => image.id),
       labelIds: this.selectedLabels.map((label) => label.id),
@@ -1773,6 +1806,8 @@ export class EditRecipePage {
     const clippedRecipe = response.recipe;
     this.recipe.title = clippedRecipe.title || "";
     this.recipe.description = clippedRecipe.description || "";
+    this.recipe.course = clippedRecipe.course || "";
+    this.recipe.category = clippedRecipe.category || "";
     this.recipe.source = clippedRecipe.source || "";
     this.recipe.yield = clippedRecipe.yield || "";
     this.recipe.activeTime = clippedRecipe.activeTime || "";

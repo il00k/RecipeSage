@@ -35,7 +35,16 @@ export const getRecipes = publicProcedure
     z.object({
       userIds: z.array(z.uuid()).optional(),
       folder: z.enum(["main", "inbox"]),
-      orderBy: z.enum(["title", "createdAt", "updatedAt", "lastMadeAt"]),
+      orderBy: z.enum([
+        "title",
+        "createdAt",
+        "updatedAt",
+        "lastMadeAt",
+        "lastViewedAt",
+        "rating",
+        "course",
+        "category",
+      ]),
       orderDirection: z.enum(["asc", "desc"]),
       offset: z.number().min(0),
       limit: z.number().min(1).max(200),
@@ -46,6 +55,11 @@ export const getRecipes = publicProcedure
       ratings: z
         .array(z.union([z.number().int().min(0).max(5), z.null()]))
         .optional(),
+      courses: z.array(z.string()).optional(),
+      categories: z.array(z.string()).optional(),
+      favoritesOnly: z.boolean().optional(),
+      hasLastViewed: z.boolean().optional(),
+      hasLastMade: z.boolean().optional(),
       nutritionFilter: nutritionFilterSchema.optional(),
     }),
   )
@@ -83,6 +97,11 @@ export const getRecipes = publicProcedure
       labels: input.labels,
       labelIntersection: input.labelIntersection,
       ratings: input.ratings,
+      courses: input.courses,
+      categories: input.categories,
+      favoritesOnly: input.favoritesOnly,
+      hasLastViewed: input.hasLastViewed,
+      hasLastMade: input.hasLastMade,
       nutritionFilter: input.nutritionFilter,
     });
 
@@ -91,7 +110,11 @@ export const getRecipes = publicProcedure
     const primaryOrderBy: Prisma.RecipeOrderByWithRelationInput =
       input.orderBy === "lastMadeAt"
         ? { lastMadeAt: { sort: input.orderDirection, nulls: "last" } }
-        : { [input.orderBy]: input.orderDirection };
+        : input.orderBy === "lastViewedAt"
+          ? { lastViewedAt: { sort: input.orderDirection, nulls: "last" } }
+          : input.orderBy === "rating"
+            ? { rating: { sort: input.orderDirection, nulls: "last" } }
+            : { [input.orderBy]: input.orderDirection };
 
     const [totalCount, recipes] = await Promise.all([
       prisma.recipe.count({ where }),

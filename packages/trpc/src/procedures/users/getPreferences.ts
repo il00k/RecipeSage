@@ -10,6 +10,7 @@ import {
   MealPlanPreferenceKey,
   MealPlanStartOfWeekOptions,
   MealPlanViewTypeOptions,
+  MyRecipesGroupByOptions,
   MyRecipesIncludeFriendsOptions,
   MyRecipesPreferenceKey,
   MyRecipesSortOptions,
@@ -62,13 +63,21 @@ const appPreferencesSchema = z
     [MyRecipesPreferenceKey.ShowImages]: z.boolean().catch(true),
     [MyRecipesPreferenceKey.ShowSource]: z.boolean().catch(false),
     [MyRecipesPreferenceKey.ShowRecipeDescription]: z.boolean().catch(true),
-    [MyRecipesPreferenceKey.ShowRating]: z.boolean().catch(false),
+    [MyRecipesPreferenceKey.ShowRating]: z.boolean().catch(true),
+    [MyRecipesPreferenceKey.ShowCourse]: z.boolean().catch(true),
+    [MyRecipesPreferenceKey.ShowCategory]: z.boolean().catch(true),
+    [MyRecipesPreferenceKey.ShowFavorite]: z.boolean().catch(true),
+    [MyRecipesPreferenceKey.ShowLastMade]: z.boolean().catch(true),
+    [MyRecipesPreferenceKey.ShowLastViewed]: z.boolean().catch(false),
     [MyRecipesPreferenceKey.ViewType]: z
       .enum(MyRecipesViewTypeOptions)
       .catch(MyRecipesViewTypeOptions.Tiles),
     [MyRecipesPreferenceKey.SortBy]: z
       .enum(MyRecipesSortOptions)
       .catch(MyRecipesSortOptions.TitleAsc),
+    [MyRecipesPreferenceKey.GroupBy]: z
+      .enum(MyRecipesGroupByOptions)
+      .catch(MyRecipesGroupByOptions.None),
     [MyRecipesPreferenceKey.IncludeFriends]: z
       .enum(MyRecipesIncludeFriendsOptions)
       .catch(MyRecipesIncludeFriendsOptions.No),

@@ -111,6 +111,11 @@ export class RecipesActionsService extends ActionsBase {
           labelIntersection,
           includeAllFriends,
           ratings,
+          courses,
+          categories,
+          favoritesOnly,
+          hasLastViewed,
+          hasLastMade,
           nutritionFilter,
         } = input;
 
@@ -153,6 +158,28 @@ export class RecipesActionsService extends ActionsBase {
             else if (!b.lastMadeAt) comparison = -1;
             else
               comparison = direction * a.lastMadeAt.localeCompare(b.lastMadeAt);
+          } else if (orderBy === "lastViewedAt") {
+            const aTime = a.lastViewedAt
+              ? new Date(a.lastViewedAt).getTime()
+              : null;
+            const bTime = b.lastViewedAt
+              ? new Date(b.lastViewedAt).getTime()
+              : null;
+            if (aTime === null && bTime === null) comparison = 0;
+            else if (aTime === null) comparison = 1;
+            else if (bTime === null) comparison = -1;
+            else comparison = direction * (aTime - bTime);
+          } else if (orderBy === "rating") {
+            if (a.rating == null && b.rating == null) comparison = 0;
+            else if (a.rating == null) comparison = 1;
+            else if (b.rating == null) comparison = -1;
+            else comparison = direction * (a.rating - b.rating);
+          } else if (orderBy === "course") {
+            comparison =
+              direction * (a.course || "").localeCompare(b.course || "");
+          } else if (orderBy === "category") {
+            comparison =
+              direction * (a.category || "").localeCompare(b.category || "");
           }
 
           return comparison || a.id.localeCompare(b.id);
@@ -191,6 +218,30 @@ export class RecipesActionsService extends ActionsBase {
           recipes = recipes.filter((recipe) => {
             return ratings.includes(recipe.rating || null);
           });
+        }
+
+        if (courses?.length) {
+          const courseSet = new Set(courses);
+          recipes = recipes.filter((recipe) => courseSet.has(recipe.course));
+        }
+
+        if (categories?.length) {
+          const categorySet = new Set(categories);
+          recipes = recipes.filter((recipe) =>
+            categorySet.has(recipe.category),
+          );
+        }
+
+        if (favoritesOnly) {
+          recipes = recipes.filter((recipe) => !!recipe.isFavorite);
+        }
+
+        if (hasLastViewed) {
+          recipes = recipes.filter((recipe) => !!recipe.lastViewedAt);
+        }
+
+        if (hasLastMade) {
+          recipes = recipes.filter((recipe) => !!recipe.lastMadeAt);
         }
 
         if (nutritionFilter) {
@@ -362,6 +413,11 @@ export class RecipesActionsService extends ActionsBase {
           labelIntersection,
           includeAllFriends,
           ratings,
+          courses,
+          categories,
+          favoritesOnly,
+          hasLastViewed,
+          hasLastMade,
           nutritionFilter,
         } = input;
 
@@ -433,6 +489,30 @@ export class RecipesActionsService extends ActionsBase {
           });
         }
 
+        if (courses?.length) {
+          const courseSet = new Set(courses);
+          recipes = recipes.filter((recipe) => courseSet.has(recipe.course));
+        }
+
+        if (categories?.length) {
+          const categorySet = new Set(categories);
+          recipes = recipes.filter((recipe) =>
+            categorySet.has(recipe.category),
+          );
+        }
+
+        if (favoritesOnly) {
+          recipes = recipes.filter((recipe) => !!recipe.isFavorite);
+        }
+
+        if (hasLastViewed) {
+          recipes = recipes.filter((recipe) => !!recipe.lastViewedAt);
+        }
+
+        if (hasLastMade) {
+          recipes = recipes.filter((recipe) => !!recipe.lastMadeAt);
+        }
+
         if (nutritionFilter) {
           recipes = recipes.filter((recipe) =>
             passesNutritionFilter(recipe, nutritionFilter),
@@ -487,6 +567,68 @@ export class RecipesActionsService extends ActionsBase {
         this.events.publish(EventName.RecipeCreated);
       },
       errorHandlers,
+    );
+  }
+
+  getRecipeFacets(
+    input?: RouterInputs["recipes"]["getRecipeFacets"],
+    errorHandlers?: ErrorHandlers,
+  ): Promise<RouterOutputs["recipes"]["getRecipeFacets"] | undefined> {
+    return this.executeQuery(
+      () => this.trpc.recipes.getRecipeFacets.query(input),
+      async () => {
+        const localDb = await getLocalDb();
+        const session = await appIdbStorageManager.getSession();
+        if (!session) return undefined;
+
+        const folder = input?.folder ?? "main";
+        const queriedUserIdsSet = new Set(input?.userIds || [session.userId]);
+        const recipes = await localDb.getAll(ObjectStoreName.Recipes);
+
+        const courses = new Set<string>();
+        const categories = new Set<string>();
+        for (const recipe of recipes) {
+          if (recipe.folder !== folder) continue;
+          if (!input?.includeAllFriends && !queriedUserIdsSet.has(recipe.userId))
+            continue;
+          if (recipe.course?.trim()) courses.add(recipe.course.trim());
+          if (recipe.category?.trim()) categories.add(recipe.category.trim());
+        }
+
+        return {
+          courses: Array.from(courses).sort((a, b) => a.localeCompare(b)),
+          categories: Array.from(categories).sort((a, b) => a.localeCompare(b)),
+        };
+      },
+      errorHandlers,
+      {
+        promptOnSlowRead: false,
+      },
+    );
+  }
+
+  recordRecipeView(
+    input: RouterInputs["recipes"]["recordRecipeView"],
+    errorHandlers?: ErrorHandlers,
+  ): Promise<RouterOutputs["recipes"]["recordRecipeView"] | undefined> {
+    return this.executeMutation(
+      () => this.trpc.recipes.recordRecipeView.mutate(input),
+      async (result) => {
+        if (!result.lastViewedAt) return;
+        try {
+          const localDb = await getLocalDb();
+          const existing = await localDb.get(ObjectStoreName.Recipes, result.id);
+          if (existing) {
+            await localDb.put(ObjectStoreName.Recipes, {
+              ...existing,
+              lastViewedAt: result.lastViewedAt,
+            });
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      },
+      errorHandlers ?? { "*": () => {} },
     );
   }
 

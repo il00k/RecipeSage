@@ -11,6 +11,7 @@ import {
   MealPlanPreferenceKey,
   MealPlanStartOfWeekOptions,
   MealPlanViewTypeOptions,
+  MyRecipesGroupByOptions,
   MyRecipesIncludeFriendsOptions,
   MyRecipesPreferenceKey,
   MyRecipesSortOptions,
@@ -56,11 +57,19 @@ const appPreferencesUpdateSchema = z.object({
   [MyRecipesPreferenceKey.ShowSource]: z.boolean().optional(),
   [MyRecipesPreferenceKey.ShowRecipeDescription]: z.boolean().optional(),
   [MyRecipesPreferenceKey.ShowRating]: z.boolean().optional(),
+  [MyRecipesPreferenceKey.ShowCourse]: z.boolean().optional(),
+  [MyRecipesPreferenceKey.ShowCategory]: z.boolean().optional(),
+  [MyRecipesPreferenceKey.ShowFavorite]: z.boolean().optional(),
+  [MyRecipesPreferenceKey.ShowLastMade]: z.boolean().optional(),
+  [MyRecipesPreferenceKey.ShowLastViewed]: z.boolean().optional(),
   [MyRecipesPreferenceKey.ViewType]: z
     .nativeEnum(MyRecipesViewTypeOptions)
     .optional(),
   [MyRecipesPreferenceKey.SortBy]: z
     .nativeEnum(MyRecipesSortOptions)
+    .optional(),
+  [MyRecipesPreferenceKey.GroupBy]: z
+    .nativeEnum(MyRecipesGroupByOptions)
     .optional(),
   [MyRecipesPreferenceKey.IncludeFriends]: z
     .nativeEnum(MyRecipesIncludeFriendsOptions)

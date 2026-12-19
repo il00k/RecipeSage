@@ -92,6 +92,61 @@
   </ion-item>
 
   <ion-item lines="full">
+    <ion-toggle
+      [(ngModel)]="preferences[preferenceKeys.ShowCourse]"
+      (ngModelChange)="savePreferences()"
+    >
+      <div class="ion-text-wrap">
+        {{ "pages.homepopover.options.showCourse" | translate }}
+      </div>
+    </ion-toggle>
+  </ion-item>
+
+  <ion-item lines="full">
+    <ion-toggle
+      [(ngModel)]="preferences[preferenceKeys.ShowCategory]"
+      (ngModelChange)="savePreferences()"
+    >
+      <div class="ion-text-wrap">
+        {{ "pages.homepopover.options.showCategory" | translate }}
+      </div>
+    </ion-toggle>
+  </ion-item>
+
+  <ion-item lines="full">
+    <ion-toggle
+      [(ngModel)]="preferences[preferenceKeys.ShowFavorite]"
+      (ngModelChange)="savePreferences()"
+    >
+      <div class="ion-text-wrap">
+        {{ "pages.homepopover.options.showFavorite" | translate }}
+      </div>
+    </ion-toggle>
+  </ion-item>
+
+  <ion-item lines="full">
+    <ion-toggle
+      [(ngModel)]="preferences[preferenceKeys.ShowLastMade]"
+      (ngModelChange)="savePreferences()"
+    >
+      <div class="ion-text-wrap">
+        {{ "pages.homepopover.options.showLastMade" | translate }}
+      </div>
+    </ion-toggle>
+  </ion-item>
+
+  <ion-item lines="full">
+    <ion-toggle
+      [(ngModel)]="preferences[preferenceKeys.ShowLastViewed]"
+      (ngModelChange)="savePreferences()"
+    >
+      <div class="ion-text-wrap">
+        {{ "pages.homepopover.options.showLastViewed" | translate }}
+      </div>
+    </ion-toggle>
+  </ion-item>
+
+  <ion-item lines="full">
     <ion-select
       label="{{ 'pages.homepopover.options.sortBy' | translate }}"
       [(ngModel)]="preferences[preferenceKeys.SortBy]"
@@ -120,6 +175,18 @@
       }}</ion-select-option>
       <ion-select-option value="lastMadeAt">{{
         "pages.homepopover.options.sortBy.lastMadeOldest" | translate
+      }}</ion-select-option>
+      <ion-select-option value="-lastViewedAt">{{
+        "pages.homepopover.options.sortBy.lastViewedNewest" | translate
+      }}</ion-select-option>
+      <ion-select-option value="lastViewedAt">{{
+        "pages.homepopover.options.sortBy.lastViewedOldest" | translate
+      }}</ion-select-option>
+      <ion-select-option value="-rating">{{
+        "pages.homepopover.options.sortBy.ratingHighest" | translate
+      }}</ion-select-option>
+      <ion-select-option value="rating">{{
+        "pages.homepopover.options.sortBy.ratingLowest" | translate
       }}</ion-select-option>
     </ion-select>
   </ion-item>

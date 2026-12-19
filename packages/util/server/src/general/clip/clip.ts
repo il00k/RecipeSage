@@ -265,6 +265,8 @@ export const clipHtml = async (
         recipe: {
           title: acc.recipe.title || entry.recipe.title,
           description: acc.recipe.description || entry.recipe.description,
+          course: acc.recipe.course || entry.recipe.course,
+          category: acc.recipe.category || entry.recipe.category,
           source: acc.recipe.source || entry.recipe.source,
           yield: acc.recipe.yield || entry.recipe.yield,
           activeTime: acc.recipe.activeTime || entry.recipe.activeTime,

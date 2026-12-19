@@ -3,12 +3,14 @@ import { TranslateService } from "@ngx-translate/core";
 
 import { UtilService, RouteMap, AuthType } from "./util.service";
 import { FeatureFlagKeys, FeatureFlagService } from "./feature-flag.service";
+import { MyRecipesGroupByOptions } from "@recipesage/util/shared";
 
 export interface NavPage {
   id: string;
   title: string;
   icon: string;
   url: string;
+  queryParams?: Record<string, string>;
 }
 
 @Injectable({
@@ -33,6 +35,12 @@ export class NavListService {
     const about = await this.translate.get("pages.app.nav.about").toPromise();
 
     const home = await this.translate.get("pages.app.nav.home").toPromise();
+    const favorites = await this.translate
+      .get("pages.app.nav.favorites")
+      .toPromise();
+    const recents = await this.translate
+      .get("pages.app.nav.recents")
+      .toPromise();
     const labels = await this.translate.get("pages.app.nav.labels").toPromise();
     const people = await this.translate.get("pages.app.nav.people").toPromise();
     const discover = await this.translate
@@ -130,6 +138,27 @@ export class NavListService {
           title: home,
           icon: "book-outline",
           url: RouteMap.HomePage.getPath("main"),
+          queryParams: { groupBy: MyRecipesGroupByOptions.None },
+        },
+      ],
+      [
+        true,
+        {
+          id: "favorites",
+          title: favorites,
+          icon: "heart-outline",
+          url: RouteMap.HomePage.getPath("main"),
+          queryParams: { groupBy: MyRecipesGroupByOptions.Favorites },
+        },
+      ],
+      [
+        true,
+        {
+          id: "recents",
+          title: recents,
+          icon: "time-outline",
+          url: RouteMap.HomePage.getPath("main"),
+          queryParams: { groupBy: MyRecipesGroupByOptions.LastViewed },
         },
       ],
       [

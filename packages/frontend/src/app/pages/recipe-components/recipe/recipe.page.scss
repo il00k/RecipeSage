@@ -149,6 +149,71 @@ h2.recipeTitle {
   }
 }
 
+.recipe-org-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+
+  .org-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.14);
+    background-color: var(--rs-subtle-surface-color);
+    color: var(--ion-text-color);
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.2;
+
+    ion-icon {
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    &.clickable {
+      cursor: pointer;
+
+      &:hover {
+        background-color: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.1);
+      }
+    }
+
+    &.filled {
+      border-color: rgba(var(--ion-color-primary-rgb, 56, 128, 255), 0.35);
+      background-color: rgba(var(--ion-color-primary-rgb, 56, 128, 255), 0.1);
+      color: var(--ion-color-primary);
+    }
+
+    &.org-pill-favorite.is-favorite {
+      border-color: rgba(var(--ion-color-danger-rgb, 235, 68, 90), 0.4);
+      background-color: rgba(var(--ion-color-danger-rgb, 235, 68, 90), 0.12);
+      color: var(--ion-color-danger);
+    }
+
+    &.org-pill-rating {
+      padding: 4px 10px;
+
+      rating {
+        display: flex;
+        align-items: center;
+        font-size: 1.15rem;
+      }
+    }
+
+    &.org-pill-static {
+      opacity: 0.78;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+}
+
 .nutrition-fields {
   display: flex;
   flex-wrap: wrap;

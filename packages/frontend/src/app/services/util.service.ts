@@ -43,6 +43,10 @@ export enum AuthType {
 export interface HomePageFilters {
   userId?: string;
   selectedLabels?: string[];
+  groupBy?: string;
+  courses?: string[];
+  categories?: string[];
+  favoritesOnly?: boolean;
 }
 
 export const RouteMap = {
@@ -52,12 +56,32 @@ export const RouteMap = {
 
       const params = [];
       if (filters?.userId) params.push(`userId=${filters.userId}`);
-      if (filters?.selectedLabels) {
+      if (filters?.selectedLabels?.length) {
         params.push(
           `labels=${filters.selectedLabels
             .map((labelName) => encodeURIComponent(labelName))
             .join(",")}`,
         );
+      }
+      if (filters?.groupBy) {
+        params.push(`groupBy=${encodeURIComponent(filters.groupBy)}`);
+      }
+      if (filters?.courses?.length) {
+        params.push(
+          `courses=${filters.courses
+            .map((course) => encodeURIComponent(course))
+            .join(",")}`,
+        );
+      }
+      if (filters?.categories?.length) {
+        params.push(
+          `categories=${filters.categories
+            .map((category) => encodeURIComponent(category))
+            .join(",")}`,
+        );
+      }
+      if (filters?.favoritesOnly) {
+        params.push(`favorites=true`);
       }
 
       if (params.length > 0) url += `?${params.join("&")}`;

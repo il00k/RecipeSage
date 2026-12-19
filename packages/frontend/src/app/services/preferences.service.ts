@@ -9,6 +9,7 @@ import {
   MeasurementConverterPreferenceKey,
   MealPlanStartOfWeekOptions,
   MealPlanViewTypeOptions,
+  MyRecipesGroupByOptions,
   MyRecipesIncludeFriendsOptions,
   MyRecipesPreferenceKey,
   MyRecipesSortOptions,
@@ -66,13 +67,19 @@ export class PreferencesService {
     [MyRecipesPreferenceKey.ShowImages]: true,
     [MyRecipesPreferenceKey.ShowSource]: false,
     [MyRecipesPreferenceKey.ShowRecipeDescription]: true,
-    [MyRecipesPreferenceKey.ShowRating]: false,
+    [MyRecipesPreferenceKey.ShowRating]: true,
+    [MyRecipesPreferenceKey.ShowCourse]: true,
+    [MyRecipesPreferenceKey.ShowCategory]: true,
+    [MyRecipesPreferenceKey.ShowFavorite]: true,
+    [MyRecipesPreferenceKey.ShowLastMade]: true,
+    [MyRecipesPreferenceKey.ShowLastViewed]: false,
     // Show list by default on small screens
     [MyRecipesPreferenceKey.ViewType]:
       Math.min(window.innerWidth, window.innerHeight) < 375
         ? MyRecipesViewTypeOptions.List
         : MyRecipesViewTypeOptions.Tiles,
     [MyRecipesPreferenceKey.SortBy]: MyRecipesSortOptions.TitleAsc,
+    [MyRecipesPreferenceKey.GroupBy]: MyRecipesGroupByOptions.None,
     [MyRecipesPreferenceKey.IncludeFriends]: MyRecipesIncludeFriendsOptions.No,
 
     [RecipeDetailsPreferenceKey.EnableWakeLock]: true,

@@ -98,6 +98,7 @@ import {
   peopleOutline,
   pricetagOutline,
   settingsOutline,
+  timeOutline,
 } from "ionicons/icons";
 import { addIcons } from "ionicons";
 
@@ -211,6 +212,7 @@ export class AppComponent {
       peopleOutline,
       pricetagOutline,
       settingsOutline,
+      timeOutline,
     });
 
     this.translate.onLangChange.subscribe((params) => {

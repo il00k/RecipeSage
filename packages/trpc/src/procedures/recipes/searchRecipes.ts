@@ -36,6 +36,11 @@ export const searchRecipes = publicProcedure
       ratings: z
         .array(z.union([z.number().int().min(0).max(5), z.null()]))
         .optional(),
+      courses: z.array(z.string()).optional(),
+      categories: z.array(z.string()).optional(),
+      favoritesOnly: z.boolean().optional(),
+      hasLastViewed: z.boolean().optional(),
+      hasLastMade: z.boolean().optional(),
       nutritionFilter: nutritionFilterSchema.optional(),
     }),
   )
@@ -71,6 +76,11 @@ export const searchRecipes = publicProcedure
         labels: input.labels,
         labelIntersection: input.labelIntersection,
         ratings: input.ratings,
+        courses: input.courses,
+        categories: input.categories,
+        favoritesOnly: input.favoritesOnly,
+        hasLastViewed: input.hasLastViewed,
+        hasLastMade: input.hasLastMade,
         nutritionFilter: input.nutritionFilter,
       },
       queryString: input.searchTerm,

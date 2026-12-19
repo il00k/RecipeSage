@@ -84,6 +84,9 @@ export type JsonLD = {
             name?: string;
           }
       )[];
+  "recipesage:course"?: string;
+  "recipesage:category"?: string;
+  "recipesage:isFavorite"?: boolean;
   comment?:
     | string
     | (
@@ -182,6 +185,9 @@ export const recipeToJSONLD = (recipe: RecipeSummary) => {
     recipeCategory: (recipe.recipeLabels || []).map(
       (recipeLabel) => recipeLabel.label.title,
     ),
+    "recipesage:course": recipe.course || undefined,
+    "recipesage:category": recipe.category || undefined,
+    "recipesage:isFavorite": recipe.isFavorite || undefined,
     creditText: recipe.source,
     isBasedOn: recipe.url,
     comment: [
@@ -582,6 +588,9 @@ export const jsonLDToStandardizedRecipeImportEntry = (
     ingredients: getIngredientsFromSchema(jsonLD),
     instructions: getInstructionsFromSchema(jsonLD),
     rating: getAggregateRatingFromSchema(jsonLD),
+    course: parseSchemaOrgString(jsonLD["recipesage:course"]) || "",
+    category: parseSchemaOrgString(jsonLD["recipesage:category"]) || "",
+    isFavorite: jsonLD["recipesage:isFavorite"] === true,
     folder: "main",
     ...getNutritionFromSchema(jsonLD),
   },

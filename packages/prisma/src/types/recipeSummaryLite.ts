@@ -19,9 +19,13 @@ export const recipeSummaryLite = {
     source: true,
     url: true,
     folder: true,
+    course: true,
+    category: true,
+    isFavorite: true,
     createdAt: true,
     updatedAt: true,
     lastMadeAt: true,
+    lastViewedAt: true,
     rating: true,
     recipeLabels: {
       select: {
@@ -74,9 +78,13 @@ export const recipeSummaryLiteSchema = z.object({
   source: z.string(),
   url: z.string(),
   folder: z.string(),
+  course: z.string(),
+  category: z.string(),
+  isFavorite: z.boolean(),
   createdAt: z.date(),
   updatedAt: z.date(),
   lastMadeAt: z.string().nullable(),
+  lastViewedAt: z.date().nullable(),
   rating: z.number().int().nullable(),
   recipeLabels: z.array(
     z.object({

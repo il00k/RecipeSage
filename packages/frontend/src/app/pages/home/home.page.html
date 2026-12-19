@@ -62,6 +62,9 @@
 
     <ion-buttons slot="end">
       @if (selectionMode && selectedRecipeIds.length > 0 && folder === "main") {
+        <ion-button (click)="organizeSelectedRecipes()">
+          <ion-icon slot="icon-only" name="folder-outline"></ion-icon>
+        </ion-button>
         <ion-button (click)="addLabelToSelectedRecipes()">
           <ion-icon slot="icon-only" name="pricetag-outline"></ion-icon>
         </ion-button>
@@ -110,14 +113,113 @@
           (click)="showSearchFilter($event)"
         >
           {{ "pages.home.search.filter" | translate }}
+          @if (activeFilterCount > 0) {
+            <span class="filter-count-badge">{{ activeFilterCount }}</span>
+          }
         </ion-button>
+      </div>
+    </ion-toolbar>
+    <ion-toolbar class="groupby-toolbar">
+      <div class="groupby-bar" role="tablist">
+        @for (tab of groupByTabs; track tab.value) {
+          <button
+            type="button"
+            role="tab"
+            class="groupby-pill"
+            [class.active]="groupBy === tab.value"
+            [attr.aria-selected]="groupBy === tab.value"
+            (click)="setGroupBy(tab.value)"
+          >
+            <ion-icon [name]="tab.icon" aria-hidden="true"></ion-icon>
+            <span>{{ tab.labelKey | translate }}</span>
+          </button>
+        }
       </div>
     </ion-toolbar>
   }
 </ion-header>
 
 <ion-content [fullscreen]="true">
-  @if (preferences[preferenceKeys.ViewType] === "tiles" && recipes.length) {
+  @if (isGroupedView && groupedSections.length) {
+    <div class="grouped-recipes-container">
+      <ng-container [ngTemplateOutlet]="labelChips"></ng-container>
+      @for (section of groupedSections; track section.key) {
+        @let isCollapsed = isRecipeGroupCollapsed(section.key);
+        <section class="recipe-section">
+          <button
+            type="button"
+            class="recipe-section-header"
+            [attr.aria-expanded]="!isCollapsed"
+            (click)="toggleRecipeGroup(section.key)"
+          >
+            <ion-icon
+              [name]="isCollapsed ? 'chevron-forward' : 'chevron-down'"
+              aria-hidden="true"
+            ></ion-icon>
+            <span class="recipe-section-title">{{ section.title }}</span>
+            <span class="recipe-section-count">{{ section.recipes.length }}</span>
+          </button>
+          @if (!isCollapsed) {
+            @if (preferences[preferenceKeys.ViewType] === "tiles") {
+              <div
+                class="recipe-group grouped-tile-grid"
+                [class.single-col]="tileColCount === 1"
+                [style.--tile-width.px]="tileWidth"
+              >
+                @for (recipe of section.recipes; track recipe.id) {
+                  <ng-container
+                    [ngTemplateOutlet]="recipeTileCard"
+                    [ngTemplateOutletContext]="{ recipe: recipe }"
+                  ></ng-container>
+                }
+              </div>
+            } @else {
+              <div class="grouped-list-items">
+                @for (recipe of section.recipes; track recipe.id) {
+                  <recipe-list-item
+                    [recipe]="recipe"
+                    [viewType]="
+                      preferences[preferenceKeys.ViewType] === 'compact'
+                        ? 'compact'
+                        : 'list'
+                    "
+                    [showImage]="preferences[preferenceKeys.ShowImages]"
+                    [showDescription]="
+                      preferences[preferenceKeys.ShowRecipeDescription]
+                    "
+                    [showSource]="preferences[preferenceKeys.ShowSource]"
+                    [showFromUser]="recipe.folder === 'inbox'"
+                    [showLabels]="preferences[preferenceKeys.ShowLabels]"
+                    [showRating]="preferences[preferenceKeys.ShowRating]"
+                    [showCourse]="preferences[preferenceKeys.ShowCourse]"
+                    [showCategory]="preferences[preferenceKeys.ShowCategory]"
+                    [showFavorite]="preferences[preferenceKeys.ShowFavorite]"
+                    [showLastMade]="shouldShowLastMadeOnCards"
+                    [showLastViewed]="shouldShowLastViewedOnCards"
+                    [canToggleFavorite]="canToggleFavorite(recipe)"
+                    [selected]="selectedRecipeIds.indexOf(recipe.id) > -1"
+                    [badgeHandle]="getRecipeBadgeHandle(recipe)"
+                    [fromSharedCollection]="isFromSharedCollection(recipe)"
+                    (favoriteToggle)="toggleFavorite(recipe, $event)"
+                    (recipeClick)="
+                      selectionMode
+                        ? selectRecipe(recipe)
+                        : openRecipe(recipe, $event)
+                    "
+                  ></recipe-list-item>
+                }
+              </div>
+            }
+          }
+        </section>
+      }
+    </div>
+  }
+  @if (
+    !isGroupedView &&
+    preferences[preferenceKeys.ViewType] === "tiles" &&
+    recipes.length
+  ) {
     <div class="infinite-scrolling-container ion-content-scroll-host">
       <ng-container [ngTemplateOutlet]="labelChips"></ng-container>
       <div *uiScroll="let recipeGroup of datasource" class="recipe-group-row">
@@ -127,114 +229,17 @@
           [style.--tile-width.px]="tileWidth"
         >
           @for (recipe of recipeGroup; track recipe.id) {
-            <div
-              class="recipe-card"
-              [ngClass]="getCardClass(recipe)"
-              (click)="
-                selectionMode
-                  ? selectRecipe(recipe)
-                  : openRecipe(recipe, $event)
-              "
-              button
-            >
-              @if (
-                recipe.recipeImages &&
-                recipe.recipeImages.length > 0 &&
-                preferences[preferenceKeys.ShowImages]
-              ) {
-                <img
-                  loading="lazy"
-                  decoding="async"
-                  [src]="
-                    recipe.recipeImages[0].image.location
-                      | resolveStorageLocation
-                  "
-                />
-              }
-              @if (
-                (!recipe.recipeImages || !recipe.recipeImages.length) &&
-                preferences[preferenceKeys.ShowImages]
-              ) {
-                <img
-                  loading="lazy"
-                  decoding="async"
-                  class="no-image"
-                  src="assets/imgs/logo_green.png"
-                />
-              }
-              <div class="recipe-card-content">
-                @if (!preferences[preferenceKeys.ShowImages]) {
-                  <div class="no-image-padding"></div>
-                }
-                <h2 dir="auto" [title]="recipe.title">{{ recipe.title }}</h2>
-                @if (
-                  recipe.description?.length &&
-                  preferences[preferenceKeys.ShowRecipeDescription]
-                ) {
-                  <p dir="auto" [title]="recipe.description">
-                    {{ recipe.description }}
-                  </p>
-                }
-                @if (
-                  recipe.source?.length &&
-                  preferences[preferenceKeys.ShowSource]
-                ) {
-                  <p [title]="recipe.source">
-                    {{ "pages.home.recipe.source" | translate }}
-                    {{ recipe.source }}
-                  </p>
-                }
-                @if (recipe.folder === "inbox" && recipe.fromUser) {
-                  <p [title]="recipe.fromUser.name">
-                    <b
-                      >{{ "pages.home.recipe.from" | translate }}
-                      {{ recipe.fromUser.name }}</b
-                    >
-                  </p>
-                }
-                @if (
-                  recipe.recipeLabels?.length &&
-                  preferences[preferenceKeys.ShowLabels]
-                ) {
-                  <p class="labels" [title]="getLabelList(recipe)">
-                    <span class="screen-reader-only">{{
-                      "pages.home.recipe.labels" | translate
-                    }}</span>
-                    {{ getLabelList(recipe) }}
-                  </p>
-                }
-                @if (recipe.rating && preferences[preferenceKeys.ShowRating]) {
-                  <rating [rating]="recipe.rating"></rating>
-                }
-              </div>
-              @if (myProfile(); as myProfileValue) {
-                @if (!userId && myProfileValue.id !== recipe.userId) {
-                  <ion-badge
-                    [ngClass]="{
-                      'no-image': !preferences[preferenceKeys.ShowImages],
-                    }"
-                  >
-                    @if (friendsById && friendsById[recipe.userId]) {
-                      &commat;{{ friendsById[recipe.userId].handle }}
-                    }
-                    @if (!friendsById || !friendsById[recipe.userId]) {
-                      {{ "pages.home.recipe.fromSharedCollection" | translate }}
-                    }
-                  </ion-badge>
-                }
-              }
-              @if (selectedRecipeIds.indexOf(recipe.id) > -1) {
-                <ion-badge>
-                  {{ "pages.home.recipe.selected" | translate }}
-                </ion-badge>
-              }
-            </div>
+            <ng-container
+              [ngTemplateOutlet]="recipeTileCard"
+              [ngTemplateOutletContext]="{ recipe: recipe }"
+            ></ng-container>
           }
         </div>
       </div>
     </div>
   }
   @if (
+    !isGroupedView &&
     (preferences[preferenceKeys.ViewType] === "list" ||
       preferences[preferenceKeys.ViewType] === "compact") &&
     recipes &&
@@ -256,16 +261,26 @@
         [showFromUser]="recipe.folder === 'inbox'"
         [showLabels]="preferences[preferenceKeys.ShowLabels]"
         [showRating]="preferences[preferenceKeys.ShowRating]"
+        [showCourse]="preferences[preferenceKeys.ShowCourse]"
+        [showCategory]="preferences[preferenceKeys.ShowCategory]"
+        [showFavorite]="preferences[preferenceKeys.ShowFavorite]"
+        [showLastMade]="shouldShowLastMadeOnCards"
+        [showLastViewed]="shouldShowLastViewedOnCards"
+        [canToggleFavorite]="canToggleFavorite(recipe)"
         [selected]="selectedRecipeIds.indexOf(recipe.id) > -1"
         [badgeHandle]="getRecipeBadgeHandle(recipe)"
         [fromSharedCollection]="isFromSharedCollection(recipe)"
+        (favoriteToggle)="toggleFavorite(recipe, $event)"
         (recipeClick)="
           selectionMode ? selectRecipe(recipe) : openRecipe(recipe, $event)
         "
       ></recipe-list-item>
     </div>
   }
-  @if (!recipes.length) {
+  @if (
+    (!isGroupedView && !recipes.length) ||
+    (isGroupedView && !groupedSections.length)
+  ) {
     <div>
       <ng-container [ngTemplateOutlet]="labelChips"></ng-container>
       @if (loading) {
@@ -312,11 +327,51 @@
         }
         @if (!searchText.length && folder === "main") {
           @if (
+            groupBy === groupByOptions.Favorites &&
+            !hasAnyFilter
+          ) {
+            <null-state>
+              <ion-icon
+                name="heart-outline"
+                class="big-icon"
+                virtualSlot="header"
+              ></ion-icon>
+              <ion-label virtualSlot="body">
+                <p>{{ "pages.home.errors.noFavorites" | translate }}</p>
+              </ion-label>
+            </null-state>
+          } @else if (
+            groupBy === groupByOptions.LastViewed &&
+            !hasAnyFilter
+          ) {
+            <null-state>
+              <ion-icon
+                name="time-outline"
+                class="big-icon"
+                virtualSlot="header"
+              ></ion-icon>
+              <ion-label virtualSlot="body">
+                <p>{{ "pages.home.errors.noLastViewed" | translate }}</p>
+              </ion-label>
+            </null-state>
+          } @else if (
+            groupBy === groupByOptions.LastMade &&
+            !hasAnyFilter
+          ) {
+            <null-state>
+              <ion-icon
+                name="calendar-outline"
+                class="big-icon"
+                virtualSlot="header"
+              ></ion-icon>
+              <ion-label virtualSlot="body">
+                <p>{{ "pages.home.errors.noLastMade" | translate }}</p>
+              </ion-label>
+            </null-state>
+          } @else if (
             userId &&
             !totalRecipeCount &&
-            !selectedLabels.length &&
-            !ratingFilter.length &&
-            !hasActiveNutritionFilter
+            !hasAnyFilter
           ) {
             <null-state>
               <logo-icon
@@ -334,13 +389,10 @@
                 </p>
               </ion-label>
             </null-state>
-          }
-          @if (
+          } @else if (
             !userId &&
             !totalRecipeCount &&
-            !selectedLabels.length &&
-            !ratingFilter.length &&
-            !hasActiveNutritionFilter
+            !hasAnyFilter
           ) {
             <null-state>
               <logo-icon
@@ -381,12 +433,7 @@
                 </p>
               </ion-label>
             </null-state>
-          }
-          @if (
-            selectedLabels.length ||
-            ratingFilter.length ||
-            hasActiveNutritionFilter
-          ) {
+          } @else if (hasAnyFilter) {
             <null-state>
               <ion-icon
                 name="funnel-outline"
@@ -411,6 +458,172 @@
     </ion-fab>
   }
 </ion-content>
+
+<ng-template #recipeTileCard let-recipe="recipe">
+  <div
+    class="recipe-card"
+    [ngClass]="getCardClass(recipe)"
+    (click)="
+      selectionMode ? selectRecipe(recipe) : openRecipe(recipe, $event)
+    "
+    button
+  >
+    @if (
+      recipe.recipeImages &&
+      recipe.recipeImages.length > 0 &&
+      preferences[preferenceKeys.ShowImages]
+    ) {
+      <img
+        loading="lazy"
+        decoding="async"
+        [src]="
+          recipe.recipeImages[0].image.location | resolveStorageLocation
+        "
+      />
+    }
+    @if (
+      (!recipe.recipeImages || !recipe.recipeImages.length) &&
+      preferences[preferenceKeys.ShowImages]
+    ) {
+      <img
+        loading="lazy"
+        decoding="async"
+        class="no-image"
+        src="assets/imgs/logo_green.png"
+      />
+    }
+    @if (
+      preferences[preferenceKeys.ShowFavorite] &&
+      (canToggleFavorite(recipe) || recipe.isFavorite)
+    ) {
+      <button
+        type="button"
+        class="card-favorite-btn"
+        [class.is-favorite]="recipe.isFavorite"
+        [class.no-image]="!preferences[preferenceKeys.ShowImages]"
+        [disabled]="!canToggleFavorite(recipe)"
+        [attr.aria-label]="
+          (recipe.isFavorite
+            ? 'pages.home.recipe.unfavorite'
+            : 'pages.home.recipe.favorite'
+          ) | translate
+        "
+        (click)="toggleFavorite(recipe, $event)"
+      >
+        <ion-icon
+          [name]="recipe.isFavorite ? 'heart' : 'heart-outline'"
+        ></ion-icon>
+      </button>
+    }
+    <div class="recipe-card-content">
+      @if (!preferences[preferenceKeys.ShowImages]) {
+        <div class="no-image-padding"></div>
+      }
+      <h2 dir="auto" [title]="recipe.title">{{ recipe.title }}</h2>
+      @if (
+        (preferences[preferenceKeys.ShowCourse] && recipe.course) ||
+        (preferences[preferenceKeys.ShowCategory] && recipe.category)
+      ) {
+        <div class="card-org-tags">
+          @if (preferences[preferenceKeys.ShowCourse] && recipe.course) {
+            <span class="org-tag org-tag-course" [title]="recipe.course">
+              {{ recipe.course }}
+            </span>
+          }
+          @if (preferences[preferenceKeys.ShowCategory] && recipe.category) {
+            <span class="org-tag org-tag-category" [title]="recipe.category">
+              {{ recipe.category }}
+            </span>
+          }
+        </div>
+      }
+      @if (
+        recipe.description?.length &&
+        preferences[preferenceKeys.ShowRecipeDescription]
+      ) {
+        <p dir="auto" [title]="recipe.description">
+          {{ recipe.description }}
+        </p>
+      }
+      @if (recipe.source?.length && preferences[preferenceKeys.ShowSource]) {
+        <p [title]="recipe.source">
+          {{ "pages.home.recipe.source" | translate }}
+          {{ recipe.source }}
+        </p>
+      }
+      @if (recipe.folder === "inbox" && recipe.fromUser) {
+        <p [title]="recipe.fromUser.name">
+          <b
+            >{{ "pages.home.recipe.from" | translate }}
+            {{ recipe.fromUser.name }}</b
+          >
+        </p>
+      }
+      @if (
+        recipe.recipeLabels?.length &&
+        preferences[preferenceKeys.ShowLabels]
+      ) {
+        <p class="labels" [title]="getLabelList(recipe)">
+          <span class="screen-reader-only">{{
+            "pages.home.recipe.labels" | translate
+          }}</span>
+          {{ getLabelList(recipe) }}
+        </p>
+      }
+      @if (recipe.rating && preferences[preferenceKeys.ShowRating]) {
+        <rating [rating]="recipe.rating"></rating>
+      }
+      @if (
+        (shouldShowLastMadeOnCards && recipe.lastMadeAt) ||
+        (shouldShowLastViewedOnCards && recipe.lastViewedAt)
+      ) {
+        <p class="card-date-meta">
+          @if (shouldShowLastMadeOnCards && recipe.lastMadeAt) {
+            <span>
+              {{ "pages.home.recipe.lastMade" | translate }}
+              {{ formatCardDate(recipe.lastMadeAt) }}
+            </span>
+          }
+          @if (
+            shouldShowLastMadeOnCards &&
+            recipe.lastMadeAt &&
+            shouldShowLastViewedOnCards &&
+            recipe.lastViewedAt
+          ) {
+            <span> · </span>
+          }
+          @if (shouldShowLastViewedOnCards && recipe.lastViewedAt) {
+            <span>
+              {{ "pages.home.recipe.lastViewed" | translate }}
+              {{ formatCardDate(recipe.lastViewedAt) }}
+            </span>
+          }
+        </p>
+      }
+    </div>
+    @if (myProfile(); as myProfileValue) {
+      @if (!userId && myProfileValue.id !== recipe.userId) {
+        <ion-badge
+          [ngClass]="{
+            'no-image': !preferences[preferenceKeys.ShowImages],
+          }"
+        >
+          @if (friendsById && friendsById[recipe.userId]) {
+            &commat;{{ friendsById[recipe.userId].handle }}
+          }
+          @if (!friendsById || !friendsById[recipe.userId]) {
+            {{ "pages.home.recipe.fromSharedCollection" | translate }}
+          }
+        </ion-badge>
+      }
+    }
+    @if (selectedRecipeIds.indexOf(recipe.id) > -1) {
+      <ion-badge>
+        {{ "pages.home.recipe.selected" | translate }}
+      </ion-badge>
+    }
+  </div>
+</ng-template>
 
 <ng-template #labelChips>
   @if (getShouldShowLabelChips()) {

@@ -161,6 +161,9 @@ export const importStandardizedRecipes = async (
             removeNullChars(entry.recipe.instructions) || "",
           ),
           rating: normalizeRating(entry.recipe.rating),
+          course: (removeNullChars(entry.recipe.course) || "").trim().slice(0, 255),
+          category: (removeNullChars(entry.recipe.category) || "").trim().slice(0, 255),
+          isFavorite: !!entry.recipe.isFavorite,
           lastMadeAt: entry.recipe.lastMadeAt
             ? new Date(entry.recipe.lastMadeAt)
             : undefined,

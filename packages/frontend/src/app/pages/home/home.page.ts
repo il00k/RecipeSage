@@ -21,10 +21,14 @@ import { RouteMap, UtilService } from "../../services/util.service";
 import { PreferencesService } from "../../services/preferences.service";
 import {
   MyRecipesPreferenceKey,
+  MyRecipesGroupByOptions,
   GlobalPreferenceKey,
+  DEFAULT_RECIPE_COURSES,
+  DEFAULT_RECIPE_CATEGORIES,
   isRtlText,
   SEARCH_TERM_LENGTH_LIMIT,
 } from "@recipesage/util/shared";
+import dayjs from "dayjs";
 import { HomePopoverPage } from "../home-popover/home-popover.page";
 import { HomeSearchFilterPopoverPage } from "../home-search-popover/home-search-filter-popover.page";
 import { ServerActionsService } from "../../services/server-actions.service";
@@ -64,15 +68,23 @@ import {
 } from "@ionic/angular";
 import {
   addOutline,
+  appsOutline,
+  calendarOutline,
   chevronDown,
   chevronForward,
   closeOutline,
   downloadOutline,
+  folderOutline,
   funnelOutline,
+  heart,
+  heartOutline,
   mailOpenOutline,
   optionsOutline,
   pricetagOutline,
+  restaurantOutline,
   searchOutline,
+  starOutline,
+  timeOutline,
   trashOutline,
 } from "ionicons/icons";
 import { addIcons } from "ionicons";
@@ -84,6 +96,20 @@ const TWO_COLUMN_TILE_GUTTER = 32;
 const RESIZE_DEBOUNCE_MS = 150;
 const COLLAPSED_LABEL_CHIP_GROUPS_LOCALSTORAGE_KEY =
   "myRecipes.collapsedLabelChipGroups";
+const GROUPED_FETCH_PAGE_SIZE = 200;
+const MAX_GROUPED_RECIPES = 2000;
+
+interface RecipeGroupSection {
+  key: string;
+  title: string;
+  recipes: RecipeSummaryLite[];
+}
+
+interface GroupByTabOption {
+  value: MyRecipesGroupByOptions;
+  icon: string;
+  labelKey: string;
+}
 
 @Component({
   standalone: true,
@@ -177,6 +203,55 @@ export class HomePage implements OnDestroy {
 
   ratingFilter: (number | null)[] = [];
   nutritionFilter: NutritionFilter = {};
+  availableCourses: string[] = [...DEFAULT_RECIPE_COURSES];
+  availableCategories: string[] = [...DEFAULT_RECIPE_CATEGORIES];
+  selectedCourses: string[] = [];
+  selectedCategories: string[] = [];
+  favoritesOnly = false;
+
+  groupBy: MyRecipesGroupByOptions = MyRecipesGroupByOptions.None;
+  readonly groupByOptions = MyRecipesGroupByOptions;
+  readonly groupByTabs: GroupByTabOption[] = [
+    {
+      value: MyRecipesGroupByOptions.None,
+      icon: "apps-outline",
+      labelKey: "pages.home.groupBy.none",
+    },
+    {
+      value: MyRecipesGroupByOptions.Course,
+      icon: "restaurant-outline",
+      labelKey: "pages.home.groupBy.course",
+    },
+    {
+      value: MyRecipesGroupByOptions.Category,
+      icon: "folder-outline",
+      labelKey: "pages.home.groupBy.category",
+    },
+    {
+      value: MyRecipesGroupByOptions.Favorites,
+      icon: "heart-outline",
+      labelKey: "pages.home.groupBy.favorites",
+    },
+    {
+      value: MyRecipesGroupByOptions.LastViewed,
+      icon: "time-outline",
+      labelKey: "pages.home.groupBy.lastViewed",
+    },
+    {
+      value: MyRecipesGroupByOptions.LastMade,
+      icon: "calendar-outline",
+      labelKey: "pages.home.groupBy.lastMade",
+    },
+    {
+      value: MyRecipesGroupByOptions.Rating,
+      icon: "star-outline",
+      labelKey: "pages.home.groupBy.rating",
+    },
+  ];
+  groupedSections: RecipeGroupSection[] = [];
+  collapsedRecipeGroups = new Set<string>();
+  private queryParamsSub?: { unsubscribe: () => void };
+  private isSyncingUrl = false;
 
   tileColCount: number = 1;
   tileWidth = TILE_WIDTH;
@@ -224,15 +299,23 @@ export class HomePage implements OnDestroy {
   constructor() {
     addIcons({
       addOutline,
+      appsOutline,
+      calendarOutline,
       chevronDown,
       chevronForward,
       closeOutline,
       downloadOutline,
+      folderOutline,
       funnelOutline,
+      heart,
+      heartOutline,
       mailOpenOutline,
       optionsOutline,
       pricetagOutline,
+      restaurantOutline,
       searchOutline,
+      starOutline,
+      timeOutline,
       trashOutline,
     });
 
@@ -240,6 +323,15 @@ export class HomePage implements OnDestroy {
     if (this.router.getCurrentNavigation()?.extras.state?.showBack) {
       this.showBack = true;
     }
+
+    this.queryParamsSub = this.route.queryParamMap.subscribe(() => {
+      if (this.isSyncingUrl) return;
+      const changed = this.hasRouteParamsChanged();
+      if (changed) {
+        this.applyRouteParams();
+        this.resetAndLoadAll(false);
+      }
+    });
 
     this.websocketService.on("messages:new", this.onWSEvent);
     this.events.subscribe(
@@ -261,6 +353,7 @@ export class HomePage implements OnDestroy {
   }
 
   ngOnDestroy() {
+    this.queryParamsSub?.unsubscribe();
     this.websocketService.off("messages:new", this.onWSEvent);
     this.events.unsubscribe(
       [
@@ -294,23 +387,7 @@ export class HomePage implements OnDestroy {
 
     this.clearSelectedRecipes();
 
-    const snapshotFolder =
-      (this.route.snapshot.paramMap.get("folder") as "main" | "inbox") ||
-      "main";
-    const snapshotUserId =
-      this.route.snapshot.queryParamMap.get("userId") || undefined;
-    const snapshotLabels = (
-      this.route.snapshot.queryParamMap.get("labels") || ""
-    )
-      .split(",")
-      .filter((e) => e);
-
-    const paramsChanged =
-      snapshotFolder !== this.folder ||
-      snapshotUserId !== this.userId ||
-      snapshotLabels.join(",") !== this.selectedLabels.join(",");
-
-    if (paramsChanged) {
+    if (this.hasRouteParamsChanged()) {
       this.applyRouteParams();
       this.reloadPending = true;
     }
@@ -365,6 +442,54 @@ export class HomePage implements OnDestroy {
     this.reloadPending = true;
   };
 
+  private parseGroupByParam(
+    value: string | null,
+  ): MyRecipesGroupByOptions | null {
+    if (!value) return null;
+    const allowed = Object.values(MyRecipesGroupByOptions) as string[];
+    return allowed.includes(value)
+      ? (value as MyRecipesGroupByOptions)
+      : null;
+  }
+
+  private hasRouteParamsChanged(): boolean {
+    const snapshotFolder =
+      (this.route.snapshot.paramMap.get("folder") as "main" | "inbox") ||
+      "main";
+    const snapshotUserId =
+      this.route.snapshot.queryParamMap.get("userId") || undefined;
+    const snapshotLabels = (
+      this.route.snapshot.queryParamMap.get("labels") || ""
+    )
+      .split(",")
+      .filter((e) => e);
+    const snapshotCourses = (
+      this.route.snapshot.queryParamMap.get("courses") || ""
+    )
+      .split(",")
+      .filter((e) => e);
+    const snapshotCategories = (
+      this.route.snapshot.queryParamMap.get("categories") || ""
+    )
+      .split(",")
+      .filter((e) => e);
+    const snapshotFavorites =
+      this.route.snapshot.queryParamMap.get("favorites") === "true";
+    const snapshotGroupByParam = this.parseGroupByParam(
+      this.route.snapshot.queryParamMap.get("groupBy"),
+    );
+
+    return (
+      snapshotFolder !== this.folder ||
+      snapshotUserId !== this.userId ||
+      snapshotLabels.join(",") !== this.selectedLabels.join(",") ||
+      snapshotCourses.join(",") !== this.selectedCourses.join(",") ||
+      snapshotCategories.join(",") !== this.selectedCategories.join(",") ||
+      snapshotFavorites !== this.favoritesOnly ||
+      (snapshotGroupByParam !== null && snapshotGroupByParam !== this.groupBy)
+    );
+  }
+
   private applyRouteParams() {
     this.folder =
       (this.route.snapshot.paramMap.get("folder") as "main" | "inbox") ||
@@ -374,6 +499,32 @@ export class HomePage implements OnDestroy {
     )
       .split(",")
       .filter((e) => e);
+    this.selectedCourses = (
+      this.route.snapshot.queryParamMap.get("courses") || ""
+    )
+      .split(",")
+      .filter((e) => e);
+    this.selectedCategories = (
+      this.route.snapshot.queryParamMap.get("categories") || ""
+    )
+      .split(",")
+      .filter((e) => e);
+    this.favoritesOnly =
+      this.route.snapshot.queryParamMap.get("favorites") === "true";
+
+    const groupByParam = this.parseGroupByParam(
+      this.route.snapshot.queryParamMap.get("groupBy"),
+    );
+    if (this.folder === "inbox") {
+      this.groupBy = MyRecipesGroupByOptions.None;
+    } else if (groupByParam !== null) {
+      this.groupBy = groupByParam;
+    } else {
+      this.groupBy =
+        this.preferences[MyRecipesPreferenceKey.GroupBy] ||
+        MyRecipesGroupByOptions.None;
+    }
+
     this.userId = this.route.snapshot.queryParamMap.get("userId") || undefined;
 
     this.otherUserProfile = undefined;
@@ -480,11 +631,15 @@ export class HomePage implements OnDestroy {
     if (this.selectedLabels.length === 0 || this.userId) {
       return Promise.all([
         this.resetAndLoadLabels(),
+        this.loadRecipeFacets(),
         this.resetAndLoadRecipes(scrollToLastPosition),
-      ]);
+      ]).then(() => undefined);
     }
 
-    return this.resetAndLoadLabels().then(() => {
+    return Promise.all([
+      this.resetAndLoadLabels(),
+      this.loadRecipeFacets(),
+    ]).then(() => {
       const labelNames = new Set(this.labels.map((e) => e.title));
 
       const previousLabels = this.selectedLabels;
@@ -605,11 +760,18 @@ export class HomePage implements OnDestroy {
 
     if (this.searchText && this.searchText.trim().length > 0) {
       await this.search(this.searchText, generation);
+    } else if (this.isGroupedView) {
+      await this.loadAllRecipesForGrouping(generation);
     } else {
       await this.loadRecipes(0);
     }
 
     if (this.recipeLoadGeneration !== generation) return;
+
+    if (this.isGroupedView) {
+      this.rebuildGroupedSections();
+      return;
+    }
 
     const startIndex = scrollToLastPosition
       ? (this.datasource.adapter.firstVisible.$index ?? 0)
@@ -621,6 +783,7 @@ export class HomePage implements OnDestroy {
   resetRecipes() {
     this.datasource.settings!.startIndex = 0;
     this.recipes = [];
+    this.groupedSections = [];
     this.totalRecipeCount = undefined;
     this.inFlightFetches.clear();
   }
@@ -647,16 +810,67 @@ export class HomePage implements OnDestroy {
     return promise;
   }
 
+  private getEffectiveOrder(): {
+    orderBy:
+      | "title"
+      | "createdAt"
+      | "updatedAt"
+      | "lastMadeAt"
+      | "lastViewedAt"
+      | "rating"
+      | "course"
+      | "category";
+    orderDirection: "asc" | "desc";
+  } {
+    if (this.groupBy === MyRecipesGroupByOptions.LastViewed) {
+      return { orderBy: "lastViewedAt", orderDirection: "desc" };
+    }
+    if (this.groupBy === MyRecipesGroupByOptions.LastMade) {
+      return { orderBy: "lastMadeAt", orderDirection: "desc" };
+    }
+    if (this.groupBy === MyRecipesGroupByOptions.Rating) {
+      return { orderBy: "rating", orderDirection: "desc" };
+    }
+
+    const sortPreference = this.preferences[MyRecipesPreferenceKey.SortBy];
+    return {
+      orderBy: sortPreference.replace("-", "") as
+        | "title"
+        | "createdAt"
+        | "updatedAt"
+        | "lastMadeAt"
+        | "lastViewedAt"
+        | "rating",
+      orderDirection: sortPreference.startsWith("-") ? "desc" : "asc",
+    };
+  }
+
+  private getActiveFavoritesOnly(): boolean | undefined {
+    return this.favoritesOnly ||
+      this.groupBy === MyRecipesGroupByOptions.Favorites
+      ? true
+      : undefined;
+  }
+
+  private getActiveHasLastViewed(): boolean | undefined {
+    return this.groupBy === MyRecipesGroupByOptions.LastViewed
+      ? true
+      : undefined;
+  }
+
+  private getActiveHasLastMade(): boolean | undefined {
+    return this.groupBy === MyRecipesGroupByOptions.LastMade ? true : undefined;
+  }
+
   async doLoadRecipes(offset: number) {
     const generation = this.recipeLoadGeneration;
 
-    const sortPreference = this.preferences[MyRecipesPreferenceKey.SortBy];
+    const { orderBy, orderDirection } = this.getEffectiveOrder();
 
     const result = await this.serverActionsService.recipes.getRecipes({
       folder: this.folder,
-      orderBy: sortPreference.replace("-", "") as
-        "title" | "createdAt" | "updatedAt",
-      orderDirection: sortPreference.startsWith("-") ? "desc" : "asc",
+      orderBy,
+      orderDirection,
       offset,
       limit: this.fetchPerPage,
       labels: this.selectedLabels.length ? this.selectedLabels : undefined,
@@ -664,6 +878,13 @@ export class HomePage implements OnDestroy {
         this.preferences[MyRecipesPreferenceKey.EnableLabelIntersection],
       includeAllFriends: this.isIncludeFriendsEnabled(),
       ratings: this.ratingFilter.length ? this.ratingFilter : undefined,
+      courses: this.selectedCourses.length ? this.selectedCourses : undefined,
+      categories: this.selectedCategories.length
+        ? this.selectedCategories
+        : undefined,
+      favoritesOnly: this.getActiveFavoritesOnly(),
+      hasLastViewed: this.getActiveHasLastViewed(),
+      hasLastMade: this.getActiveHasLastMade(),
       nutritionFilter: this.activeNutritionFilter(),
       userIds: this.userId ? [this.userId] : undefined,
     });
@@ -675,6 +896,79 @@ export class HomePage implements OnDestroy {
     for (let i = 0; i < result.recipes.length; i++) {
       this.recipes[offset + i] = result.recipes[i];
     }
+  }
+
+  async loadAllRecipesForGrouping(generation: number) {
+    const { orderBy, orderDirection } = this.getEffectiveOrder();
+    const collected: RecipeSummaryLite[] = [];
+    let offset = 0;
+    let totalCount = 0;
+
+    while (offset < MAX_GROUPED_RECIPES) {
+      const result = await this.serverActionsService.recipes.getRecipes({
+        folder: this.folder,
+        orderBy,
+        orderDirection,
+        offset,
+        limit: GROUPED_FETCH_PAGE_SIZE,
+        labels: this.selectedLabels.length ? this.selectedLabels : undefined,
+        labelIntersection:
+          this.preferences[MyRecipesPreferenceKey.EnableLabelIntersection],
+        includeAllFriends: this.isIncludeFriendsEnabled(),
+        ratings: this.ratingFilter.length ? this.ratingFilter : undefined,
+        courses: this.selectedCourses.length ? this.selectedCourses : undefined,
+        categories: this.selectedCategories.length
+          ? this.selectedCategories
+          : undefined,
+        favoritesOnly: this.getActiveFavoritesOnly(),
+        hasLastViewed: this.getActiveHasLastViewed(),
+        hasLastMade: this.getActiveHasLastMade(),
+        nutritionFilter: this.activeNutritionFilter(),
+        userIds: this.userId ? [this.userId] : undefined,
+      });
+
+      if (this.recipeLoadGeneration !== generation) return;
+      if (!result) break;
+
+      totalCount = result.totalCount;
+      collected.push(...result.recipes);
+      offset += result.recipes.length;
+
+      if (offset >= totalCount || result.recipes.length < GROUPED_FETCH_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    if (this.recipeLoadGeneration !== generation) return;
+    this.recipes = collected;
+    this.totalRecipeCount = totalCount;
+  }
+
+  async loadRecipeFacets() {
+    const response = await this.serverActionsService.recipes.getRecipeFacets(
+      {
+        folder: this.folder,
+        includeAllFriends: this.isIncludeFriendsEnabled(),
+        userIds: this.userId ? [this.userId] : undefined,
+      },
+      { 401: () => {} },
+    );
+    if (!response) return;
+
+    const mergedCourses = new Set<string>([
+      ...DEFAULT_RECIPE_COURSES,
+      ...response.courses,
+    ]);
+    const mergedCategories = new Set<string>([
+      ...DEFAULT_RECIPE_CATEGORIES,
+      ...response.categories,
+    ]);
+    this.availableCourses = Array.from(mergedCourses).sort((a, b) =>
+      a.localeCompare(b),
+    );
+    this.availableCategories = Array.from(mergedCategories).sort((a, b) =>
+      a.localeCompare(b),
+    );
   }
 
   async loadLabels() {
@@ -733,16 +1027,299 @@ export class HomePage implements OnDestroy {
   }
 
   private syncFiltersToUrl() {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {
-        labels: this.selectedLabels.length
-          ? this.selectedLabels.join(",")
-          : null,
-      },
-      queryParamsHandling: "merge",
-      replaceUrl: true,
+    this.isSyncingUrl = true;
+    this.router
+      .navigate([], {
+        relativeTo: this.route,
+        queryParams: {
+          labels: this.selectedLabels.length
+            ? this.selectedLabels.join(",")
+            : null,
+          courses: this.selectedCourses.length
+            ? this.selectedCourses.join(",")
+            : null,
+          categories: this.selectedCategories.length
+            ? this.selectedCategories.join(",")
+            : null,
+          favorites: this.favoritesOnly ? "true" : null,
+          groupBy:
+            this.folder === "main" &&
+            this.groupBy !== MyRecipesGroupByOptions.None
+              ? this.groupBy
+              : null,
+        },
+        queryParamsHandling: "merge",
+        replaceUrl: true,
+      })
+      .finally(() => {
+        this.isSyncingUrl = false;
+      });
+  }
+
+  get isGroupedView(): boolean {
+    return (
+      this.folder === "main" && this.groupBy !== MyRecipesGroupByOptions.None
+    );
+  }
+
+  setGroupBy(option: MyRecipesGroupByOptions) {
+    if (this.groupBy === option) return;
+    this.groupBy = option;
+    this.collapsedRecipeGroups.clear();
+    if (!this.userId) {
+      this.preferences[MyRecipesPreferenceKey.GroupBy] = option;
+      this.preferencesService.save();
+    }
+    this.syncFiltersToUrl();
+    this.resetAndLoadRecipes();
+  }
+
+  isRecipeGroupCollapsed(key: string): boolean {
+    return this.collapsedRecipeGroups.has(key);
+  }
+
+  toggleRecipeGroup(key: string) {
+    if (this.collapsedRecipeGroups.has(key)) {
+      this.collapsedRecipeGroups.delete(key);
+    } else {
+      this.collapsedRecipeGroups.add(key);
+    }
+  }
+
+  private getRecencyBucket(
+    dateVal: Date | string,
+  ): { key: string; title: string; order: number } {
+    const d = dayjs(dateVal);
+    const today = dayjs().startOf("day");
+    const diffDays = today.diff(d.startOf("day"), "day");
+    if (diffDays <= 0) {
+      return {
+        key: "today",
+        title: this.translate.instant("pages.home.groupBy.bucket.today"),
+        order: 0,
+      };
+    }
+    if (diffDays === 1) {
+      return {
+        key: "yesterday",
+        title: this.translate.instant("pages.home.groupBy.bucket.yesterday"),
+        order: 1,
+      };
+    }
+    if (diffDays <= 7) {
+      return {
+        key: "thisWeek",
+        title: this.translate.instant("pages.home.groupBy.bucket.thisWeek"),
+        order: 2,
+      };
+    }
+    if (diffDays <= 30) {
+      return {
+        key: "thisMonth",
+        title: this.translate.instant("pages.home.groupBy.bucket.thisMonth"),
+        order: 3,
+      };
+    }
+    if (diffDays <= 365) {
+      return {
+        key: "thisYear",
+        title: this.translate.instant("pages.home.groupBy.bucket.thisYear"),
+        order: 4,
+      };
+    }
+    return {
+      key: "earlier",
+      title: this.translate.instant("pages.home.groupBy.bucket.earlier"),
+      order: 5,
+    };
+  }
+
+  rebuildGroupedSections() {
+    const validRecipes = this.recipes.filter(
+      (r): r is RecipeSummaryLite => !!r,
+    );
+    if (!validRecipes.length) {
+      this.groupedSections = [];
+      return;
+    }
+
+    if (this.groupBy === MyRecipesGroupByOptions.Course) {
+      const noCourseTitle = this.translate.instant(
+        "pages.home.groupBy.noCourse",
+      );
+      const map = new Map<string, RecipeSummaryLite[]>();
+      for (const recipe of validRecipes) {
+        const key = recipe.course?.trim() || "";
+        const list = map.get(key) ?? [];
+        list.push(recipe);
+        map.set(key, list);
+      }
+      this.groupedSections = Array.from(map.entries())
+        .sort(([a], [b]) => {
+          if (!a && !b) return 0;
+          if (!a) return 1;
+          if (!b) return -1;
+          return a.localeCompare(b);
+        })
+        .map(([key, recipes]) => ({
+          key: key || "__none__",
+          title: key || noCourseTitle,
+          recipes,
+        }));
+      return;
+    }
+
+    if (this.groupBy === MyRecipesGroupByOptions.Category) {
+      const noCategoryTitle = this.translate.instant(
+        "pages.home.groupBy.noCategory",
+      );
+      const map = new Map<string, RecipeSummaryLite[]>();
+      for (const recipe of validRecipes) {
+        const key = recipe.category?.trim() || "";
+        const list = map.get(key) ?? [];
+        list.push(recipe);
+        map.set(key, list);
+      }
+      this.groupedSections = Array.from(map.entries())
+        .sort(([a], [b]) => {
+          if (!a && !b) return 0;
+          if (!a) return 1;
+          if (!b) return -1;
+          return a.localeCompare(b);
+        })
+        .map(([key, recipes]) => ({
+          key: key || "__none__",
+          title: key || noCategoryTitle,
+          recipes,
+        }));
+      return;
+    }
+
+    if (this.groupBy === MyRecipesGroupByOptions.Favorites) {
+      const favoritesTitle = this.translate.instant(
+        "pages.home.groupBy.favorites",
+      );
+      this.groupedSections = [
+        {
+          key: "favorites",
+          title: favoritesTitle,
+          recipes: validRecipes,
+        },
+      ];
+      return;
+    }
+
+    if (
+      this.groupBy === MyRecipesGroupByOptions.LastViewed ||
+      this.groupBy === MyRecipesGroupByOptions.LastMade
+    ) {
+      const map = new Map<
+        string,
+        { title: string; order: number; recipes: RecipeSummaryLite[] }
+      >();
+      for (const recipe of validRecipes) {
+        const rawDate =
+          this.groupBy === MyRecipesGroupByOptions.LastViewed
+            ? recipe.lastViewedAt
+            : recipe.lastMadeAt;
+        if (!rawDate) continue;
+        const bucket = this.getRecencyBucket(rawDate);
+        const existing = map.get(bucket.key) ?? {
+          title: bucket.title,
+          order: bucket.order,
+          recipes: [],
+        };
+        existing.recipes.push(recipe);
+        map.set(bucket.key, existing);
+      }
+      this.groupedSections = Array.from(map.entries())
+        .sort(([, a], [, b]) => a.order - b.order)
+        .map(([key, val]) => ({
+          key,
+          title: val.title,
+          recipes: val.recipes,
+        }));
+      return;
+    }
+
+    if (this.groupBy === MyRecipesGroupByOptions.Rating) {
+      const map = new Map<number, RecipeSummaryLite[]>();
+      for (const recipe of validRecipes) {
+        const ratingKey = recipe.rating ?? 0;
+        const list = map.get(ratingKey) ?? [];
+        list.push(recipe);
+        map.set(ratingKey, list);
+      }
+      const unratedTitle = this.translate.instant(
+        "pages.home.groupBy.unrated",
+      );
+      const starsOrder = [5, 4, 3, 2, 1, 0];
+      this.groupedSections = starsOrder
+        .filter((stars) => (map.get(stars)?.length ?? 0) > 0)
+        .map((stars) => ({
+          key: `rating-${stars}`,
+          title:
+            stars > 0
+              ? `${"★".repeat(stars)} (${this.translate.instant(
+                  "pages.home.groupBy.starsCount",
+                  { count: stars },
+                )})`
+              : unratedTitle,
+          recipes: map.get(stars)!,
+        }));
+      return;
+    }
+
+    this.groupedSections = [];
+  }
+
+  canToggleFavorite(recipe: RecipeSummaryLite): boolean {
+    const myProfileValue = this.myProfile();
+    return (
+      !this.userId &&
+      this.folder === "main" &&
+      !!myProfileValue &&
+      recipe.userId === myProfileValue.id
+    );
+  }
+
+  async toggleFavorite(recipe: RecipeSummaryLite, event?: MouseEvent) {
+    event?.stopPropagation();
+    event?.preventDefault();
+    if (!this.canToggleFavorite(recipe)) return;
+
+    const nextValue = !recipe.isFavorite;
+    recipe.isFavorite = nextValue;
+
+    const response = await this.serverActionsService.recipes.updateRecipe({
+      id: recipe.id,
+      isFavorite: nextValue,
     });
+    if (!response) {
+      recipe.isFavorite = !nextValue;
+      return;
+    }
+
+    if (
+      (this.groupBy === MyRecipesGroupByOptions.Favorites ||
+        this.favoritesOnly) &&
+      !nextValue
+    ) {
+      this.recipes = this.recipes.filter((r) => r?.id !== recipe.id);
+      if (this.totalRecipeCount !== undefined) {
+        this.totalRecipeCount = Math.max(0, this.totalRecipeCount - 1);
+      }
+      if (this.isGroupedView) {
+        this.rebuildGroupedSections();
+      } else {
+        await this.datasource.adapter.reset();
+      }
+    }
+  }
+
+  formatCardDate(dateVal?: string | Date | null): string {
+    if (!dateVal) return "";
+    return dayjs(dateVal).format("MMM D, YYYY");
   }
 
   openRecipe(recipe: RecipeSummaryLite, event?: MouseEvent | KeyboardEvent) {
@@ -803,6 +1380,13 @@ export class HomePage implements OnDestroy {
           this.preferences[MyRecipesPreferenceKey.EnableLabelIntersection],
         includeAllFriends,
         ratings: this.ratingFilter.length ? this.ratingFilter : undefined,
+        courses: this.selectedCourses.length ? this.selectedCourses : undefined,
+        categories: this.selectedCategories.length
+          ? this.selectedCategories
+          : undefined,
+        favoritesOnly: this.getActiveFavoritesOnly(),
+        hasLastViewed: this.getActiveHasLastViewed(),
+        hasLastMade: this.getActiveHasLastMade(),
         nutritionFilter: this.activeNutritionFilter(),
         userIds: this.userId ? [this.userId] : undefined,
       })
@@ -812,7 +1396,12 @@ export class HomePage implements OnDestroy {
 
     this.resetRecipes();
     this.recipes = result?.recipes || [];
-    await this.datasource.adapter.reset();
+    this.totalRecipeCount = result?.totalCount ?? this.recipes.length;
+    if (this.isGroupedView) {
+      this.rebuildGroupedSections();
+    } else {
+      await this.datasource.adapter.reset();
+    }
   }
 
   selectRecipe(recipe: RecipeSummaryLite) {
@@ -1057,18 +1646,95 @@ export class HomePage implements OnDestroy {
     alert.present();
   }
 
+  async organizeSelectedRecipes() {
+    if (!this.selectedRecipeIds.length) return;
+    if (await this.blockedBySelectedRecipesFromOtherUsers()) return;
+
+    const header = await this.translate
+      .get("pages.home.organizeSelected.header")
+      .toPromise();
+    const message = await this.translate
+      .get("pages.home.organizeSelected.message")
+      .toPromise();
+    const coursePlaceholder = await this.translate
+      .get("pages.home.organizeSelected.coursePlaceholder")
+      .toPromise();
+    const categoryPlaceholder = await this.translate
+      .get("pages.home.organizeSelected.categoryPlaceholder")
+      .toPromise();
+    const cancel = await this.translate.get("generic.cancel").toPromise();
+    const save = await this.translate.get("generic.save").toPromise();
+
+    const prompt = await this.alertCtrl.create({
+      header,
+      message,
+      inputs: [
+        {
+          name: "course",
+          type: "text",
+          placeholder: coursePlaceholder,
+        },
+        {
+          name: "category",
+          type: "text",
+          placeholder: categoryPlaceholder,
+        },
+      ],
+      buttons: [
+        {
+          text: cancel,
+          role: "cancel",
+        },
+        {
+          text: save,
+          handler: async ({ course, category }) => {
+            const trimmedCourse = (course || "").trim();
+            const trimmedCategory = (category || "").trim();
+            if (!trimmedCourse && !trimmedCategory) return;
+
+            const loading = this.loadingService.start();
+            try {
+              await Promise.all(
+                this.selectedRecipeIds.map((id) =>
+                  this.serverActionsService.recipes.updateRecipe({
+                    id,
+                    ...(trimmedCourse ? { course: trimmedCourse } : {}),
+                    ...(trimmedCategory ? { category: trimmedCategory } : {}),
+                  }),
+                ),
+              );
+              this.clearSelectedRecipes();
+              await this.resetAndLoadAll();
+            } finally {
+              loading.dismiss();
+            }
+          },
+        },
+      ],
+    });
+    await prompt.present();
+  }
+
   getCardClass(recipe: RecipeSummaryLite) {
     return {
       selected: this.selectedRecipeIds.includes(recipe.id),
 
       // The following should be generic to all recipes listed for height consistency
       showImage: this.preferences[this.preferenceKeys.ShowImages],
+      showOrgTags:
+        this.preferences[this.preferenceKeys.ShowCourse] ||
+        this.preferences[this.preferenceKeys.ShowCategory],
       showDescription:
         this.preferences[this.preferenceKeys.ShowRecipeDescription],
       showSource: this.preferences[this.preferenceKeys.ShowSource],
       showFromUser: this.folder === "inbox",
       showLabels: this.preferences[this.preferenceKeys.ShowLabels],
       showRating: this.preferences[this.preferenceKeys.ShowRating],
+      showDateMeta:
+        this.preferences[this.preferenceKeys.ShowLastMade] ||
+        this.preferences[this.preferenceKeys.ShowLastViewed] ||
+        this.groupBy === MyRecipesGroupByOptions.LastMade ||
+        this.groupBy === MyRecipesGroupByOptions.LastViewed,
     };
   }
 
@@ -1114,6 +1780,11 @@ export class HomePage implements OnDestroy {
         selectedLabels: this.selectedLabels,
         ratingFilter: this.ratingFilter,
         nutritionFilter: this.nutritionFilter,
+        availableCourses: this.availableCourses,
+        selectedCourses: this.selectedCourses,
+        availableCategories: this.availableCategories,
+        selectedCategories: this.selectedCategories,
+        favoritesOnly: this.favoritesOnly,
       },
     });
 
@@ -1125,8 +1796,49 @@ export class HomePage implements OnDestroy {
     if (data.selectedLabels) this.selectedLabels = data.selectedLabels;
     if (data.ratingFilter) this.ratingFilter = data.ratingFilter;
     if (data.nutritionFilter) this.nutritionFilter = data.nutritionFilter;
+    if (data.selectedCourses) this.selectedCourses = data.selectedCourses;
+    if (data.selectedCategories)
+      this.selectedCategories = data.selectedCategories;
+    if (typeof data.favoritesOnly === "boolean")
+      this.favoritesOnly = data.favoritesOnly;
     this.syncFiltersToUrl();
     if (data.refreshSearch) this.resetAndLoadAll();
+  }
+
+  get activeFilterCount(): number {
+    return (
+      this.selectedLabels.length +
+      this.selectedCourses.length +
+      this.selectedCategories.length +
+      (this.favoritesOnly ? 1 : 0) +
+      this.ratingFilter.length +
+      countActiveNutritionRanges(this.nutritionFilter)
+    );
+  }
+
+  get hasAnyFilter(): boolean {
+    return (
+      this.selectedLabels.length > 0 ||
+      this.selectedCourses.length > 0 ||
+      this.selectedCategories.length > 0 ||
+      this.favoritesOnly ||
+      this.ratingFilter.length > 0 ||
+      this.hasActiveNutritionFilter
+    );
+  }
+
+  get shouldShowLastMadeOnCards(): boolean {
+    return (
+      this.preferences[this.preferenceKeys.ShowLastMade] ||
+      this.groupBy === MyRecipesGroupByOptions.LastMade
+    );
+  }
+
+  get shouldShowLastViewedOnCards(): boolean {
+    return (
+      this.preferences[this.preferenceKeys.ShowLastViewed] ||
+      this.groupBy === MyRecipesGroupByOptions.LastViewed
+    );
   }
 
   get hasActiveNutritionFilter(): boolean {
