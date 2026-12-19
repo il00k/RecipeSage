@@ -85,6 +85,7 @@ import {
 } from "@ionic/angular";
 import {
   addOutline,
+  basketOutline,
   bookOutline,
   calendarOutline,
   cartOutline,
@@ -199,6 +200,7 @@ export class AppComponent {
   constructor() {
     addIcons({
       addOutline,
+      basketOutline,
       bookOutline,
       calendarOutline,
       cartOutline,

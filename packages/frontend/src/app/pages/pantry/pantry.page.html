@@ -1,0 +1,573 @@
+<ion-header [translucent]="true">
+  <ion-toolbar color="nav">
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+
+    <ion-title>{{ "pages.pantry.title" | translate }}</ion-title>
+
+    <ion-buttons slot="end">
+      <ion-button
+        [attr.aria-label]="'pages.pantry.importMarkdown' | translate"
+        [title]="'pages.pantry.importMarkdown' | translate"
+        (click)="openAddProductModal('markdown')"
+      >
+        <ion-icon name="cloud-upload-outline" slot="icon-only"></ion-icon>
+      </ion-button>
+
+      <ion-button
+        [attr.aria-label]="'pages.pantry.whatCanICook' | translate"
+        [title]="'pages.pantry.whatCanICook' | translate"
+        (click)="openWhatCanICook()"
+      >
+        <ion-icon name="restaurant-outline" slot="icon-only"></ion-icon>
+      </ion-button>
+
+      <ion-button
+        [color]="selectMode() ? 'primary' : undefined"
+        [attr.aria-label]="'pages.pantry.selectMultiple' | translate"
+        [title]="'pages.pantry.selectMultiple' | translate"
+        (click)="toggleSelectMode()"
+      >
+        <ion-icon
+          [name]="selectMode() ? 'close-outline' : 'checkbox-outline'"
+          slot="icon-only"
+        ></ion-icon>
+      </ion-button>
+
+      @if (isNativeIOS) {
+        <ion-button (click)="openAddProductModal()">
+          <ion-icon name="add-outline" slot="icon-only"></ion-icon>
+        </ion-button>
+      }
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="grouped-content">
+  <div class="page-wrapper">
+    <div class="pantry-controls">
+      <ion-segment [value]="activeTab()" (ionChange)="onTabChange($event)">
+        <ion-segment-button value="on-hand">
+          <div class="segment-label-row">
+            <ion-label>{{ "pages.pantry.tabs.onHand" | translate }}</ion-label>
+            <ion-badge color="primary">{{ inStockCount() }}</ion-badge>
+          </div>
+        </ion-segment-button>
+        <ion-segment-button value="products">
+          <div class="segment-label-row">
+            <ion-label>{{ "pages.pantry.tabs.products" | translate }}</ion-label>
+            <ion-badge color="medium">{{ allProductsCount() }}</ion-badge>
+          </div>
+        </ion-segment-button>
+      </ion-segment>
+
+      <ion-searchbar
+        [value]="searchQuery()"
+        (ionInput)="searchQuery.set($any($event).target?.value || '')"
+        [placeholder]="'pages.pantry.searchPlaceholder' | translate"
+        class="pantry-searchbar"
+      ></ion-searchbar>
+
+      <div class="filter-toolbar">
+        <div class="chip-scroll">
+          @if (activeTab() === "on-hand") {
+            <ion-chip
+              [color]="onHandFilter() === 'all' ? 'primary' : undefined"
+              [outline]="onHandFilter() !== 'all'"
+              (click)="onHandFilter.set('all')"
+            >
+              <ion-label>{{ "pages.pantry.filter.all" | translate }}</ion-label>
+            </ion-chip>
+            @if (lowStockCount() > 0) {
+              <ion-chip
+                [color]="onHandFilter() === 'low' ? 'warning' : undefined"
+                [outline]="onHandFilter() !== 'low'"
+                (click)="onHandFilter.set('low')"
+              >
+                <ion-label>
+                  {{
+                    "pages.pantry.filter.lowStock"
+                      | translate: { count: lowStockCount() }
+                  }}
+                </ion-label>
+              </ion-chip>
+            }
+            @if (expiringCount() > 0) {
+              <ion-chip
+                [color]="onHandFilter() === 'expiring' ? 'danger' : undefined"
+                [outline]="onHandFilter() !== 'expiring'"
+                (click)="onHandFilter.set('expiring')"
+              >
+                <ion-label>
+                  {{
+                    "pages.pantry.filter.expiring"
+                      | translate: { count: expiringCount() }
+                  }}
+                </ion-label>
+              </ion-chip>
+            }
+            @for (loc of inStockStorageLocations(); track loc) {
+              <ion-chip
+                [color]="
+                  onHandFilter() === 'loc:' + loc ? 'primary' : undefined
+                "
+                [outline]="onHandFilter() !== 'loc:' + loc"
+                (click)="selectOnHandLocation(loc)"
+              >
+                <ion-label>{{ loc }}</ion-label>
+              </ion-chip>
+            }
+          } @else {
+            <ion-chip
+              [color]="inventoryFilter() === 'all' ? 'primary' : undefined"
+              [outline]="inventoryFilter() !== 'all'"
+              (click)="inventoryFilter.set('all')"
+            >
+              <ion-label>{{ "pages.pantry.filter.all" | translate }}</ion-label>
+            </ion-chip>
+            <ion-chip
+              [color]="inventoryFilter() === 'staples' ? 'primary' : undefined"
+              [outline]="inventoryFilter() !== 'staples'"
+              (click)="inventoryFilter.set('staples')"
+            >
+              <ion-label>
+                {{
+                  "pages.pantry.filter.staples"
+                    | translate: { count: staplesCount() }
+                }}
+              </ion-label>
+            </ion-chip>
+            <ion-chip
+              [color]="inventoryFilter() === 'out' ? 'primary' : undefined"
+              [outline]="inventoryFilter() !== 'out'"
+              (click)="inventoryFilter.set('out')"
+            >
+              <ion-label>
+                {{
+                  "pages.pantry.filter.outOfStock"
+                    | translate: { count: outOfStockCount() }
+                }}
+              </ion-label>
+            </ion-chip>
+            @if (lowStockCount() > 0) {
+              <ion-chip
+                [color]="inventoryFilter() === 'low' ? 'warning' : undefined"
+                [outline]="inventoryFilter() !== 'low'"
+                (click)="inventoryFilter.set('low')"
+              >
+                <ion-label>
+                  {{
+                    "pages.pantry.filter.lowStock"
+                      | translate: { count: lowStockCount() }
+                  }}
+                </ion-label>
+              </ion-chip>
+            }
+            <ion-chip
+              [color]="inventoryFilter() === 'in-stock' ? 'success' : undefined"
+              [outline]="inventoryFilter() !== 'in-stock'"
+              (click)="inventoryFilter.set('in-stock')"
+            >
+              <ion-label>
+                {{
+                  "pages.pantry.filter.inStock"
+                    | translate: { count: inStockCount() }
+                }}
+              </ion-label>
+            </ion-chip>
+          }
+        </div>
+
+        <div class="group-by-row">
+          <span class="group-by-label">
+            {{ "pages.pantry.groupBy.label" | translate }}
+          </span>
+          <ion-button
+            size="small"
+            [fill]="currentGroupBy() === 'location' ? 'solid' : 'clear'"
+            (click)="setGroupBy('location')"
+          >
+            {{ "pages.pantry.groupBy.location" | translate }}
+          </ion-button>
+          <ion-button
+            size="small"
+            [fill]="currentGroupBy() === 'aisle' ? 'solid' : 'clear'"
+            (click)="setGroupBy('aisle')"
+          >
+            {{ "pages.pantry.groupBy.aisle" | translate }}
+          </ion-button>
+          <ion-button
+            size="small"
+            [fill]="currentGroupBy() === 'alpha' ? 'solid' : 'clear'"
+            (click)="setGroupBy('alpha')"
+          >
+            {{ "pages.pantry.groupBy.alpha" | translate }}
+          </ion-button>
+        </div>
+      </div>
+
+      @if (staplesNeedingRestock().length > 0 && !selectMode()) {
+        <div class="restock-banner">
+          <div class="restock-banner-text">
+            <ion-icon name="star" color="warning"></ion-icon>
+            <span>
+              {{
+                "pages.pantry.restockStaplesBanner"
+                  | translate: { count: staplesNeedingRestock().length }
+              }}
+            </span>
+          </div>
+          <ion-button
+            size="small"
+            (click)="addProductsToShoppingList(staplesNeedingRestock())"
+          >
+            <ion-icon name="cart-outline" slot="start"></ion-icon>
+            {{ "pages.pantry.restockStaplesAction" | translate }}
+          </ion-button>
+        </div>
+      }
+
+      @if (selectMode()) {
+        <div class="selection-bar">
+          <span class="selection-count">
+            {{
+              "pages.pantry.selectedCount"
+                | translate: { count: selectedProducts().length }
+            }}
+          </span>
+          <div class="selection-actions">
+            <ion-button
+              size="small"
+              [disabled]="selectedProducts().length === 0"
+              (click)="addProductsToShoppingList(selectedProducts())"
+            >
+              <ion-icon name="cart-outline" slot="start"></ion-icon>
+              {{ "pages.pantry.addToShoppingListShort" | translate }}
+            </ion-button>
+            <ion-button
+              size="small"
+              fill="outline"
+              [disabled]="selectedProducts().length === 0"
+              (click)="bulkSetInStock(true)"
+            >
+              {{ "pages.pantry.markInStock" | translate }}
+            </ion-button>
+            <ion-button
+              size="small"
+              fill="outline"
+              [disabled]="selectedProducts().length === 0"
+              (click)="bulkSetInStock(false)"
+            >
+              {{ "pages.pantry.markOutOfStock" | translate }}
+            </ion-button>
+            <ion-button
+              size="small"
+              fill="clear"
+              color="danger"
+              [disabled]="selectedProducts().length === 0"
+              (click)="bulkDeleteSelected()"
+            >
+              <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+            </ion-button>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (products() === undefined) {
+      <null-state>
+        <ion-spinner virtualSlot="header"></ion-spinner>
+        <ion-label virtualSlot="body">
+          <p>{{ "pages.pantry.loading" | translate }}</p>
+        </ion-label>
+      </null-state>
+    } @else if (groupedProducts().length === 0) {
+      <null-state>
+        <ion-icon
+          name="basket-outline"
+          class="big-icon"
+          virtualSlot="header"
+        ></ion-icon>
+        <ion-label virtualSlot="body">
+          <p>
+            @if (searchQuery().trim()) {
+              {{ "pages.pantry.nullState.noMatches" | translate }}
+            } @else if (activeTab() === "on-hand") {
+              {{ "pages.pantry.nullState.onHand1" | translate }}<br />
+              {{ "pages.pantry.nullState.onHand2" | translate }}
+            } @else {
+              {{ "pages.pantry.nullState.products1" | translate }}<br />
+              {{ "pages.pantry.nullState.products2" | translate }}
+            }
+          </p>
+          <div class="null-state-actions">
+            <ion-button (click)="openAddProductModal('single')">
+              <ion-icon name="add-outline" slot="start"></ion-icon>
+              <ion-label>{{ "pages.pantry.addProduct" | translate }}</ion-label>
+            </ion-button>
+            <ion-button fill="outline" (click)="openAddProductModal('bulk')">
+              <ion-icon name="list-outline" slot="start"></ion-icon>
+              <ion-label>{{ "pages.pantry.quickBulkAdd" | translate }}</ion-label>
+            </ion-button>
+            <ion-button
+              fill="outline"
+              (click)="openAddProductModal('markdown')"
+            >
+              <ion-icon name="cloud-upload-outline" slot="start"></ion-icon>
+              <ion-label>{{
+                "pages.pantry.importMarkdown" | translate
+              }}</ion-label>
+            </ion-button>
+          </div>
+        </ion-label>
+      </null-state>
+    } @else {
+      @for (group of groupedProducts(); track group.key) {
+        <ion-list
+          inset="true"
+          [class.collapsed]="collapsedGroups[group.key]"
+        >
+          @if (currentGroupBy() !== "alpha") {
+            <ion-list-header (click)="toggleGroupCollapsed(group.key)">
+              <ion-label>
+                {{ group.label }}
+                <span class="group-count">({{ group.items.length }})</span>
+                @if (!collapsedGroups[group.key]) {
+                  <ion-icon name="chevron-down"></ion-icon>
+                } @else {
+                  <ion-icon name="chevron-forward"></ion-icon>
+                }
+              </ion-label>
+            </ion-list-header>
+          }
+
+          @if (!collapsedGroups[group.key]) {
+            <ion-item-group>
+              @for (product of group.items; track product.id) {
+                <ion-item
+                  button
+                  [detail]="false"
+                  class="product-row"
+                  (click)="openEditProductModal(product)"
+                >
+                  @if (selectMode()) {
+                    <ion-checkbox
+                      slot="start"
+                      [checked]="isProductSelected(product.id)"
+                      (ionChange)="toggleProductSelected(product.id)"
+                      (click)="$event.stopPropagation()"
+                    ></ion-checkbox>
+                  } @else if (activeTab() === "products") {
+                    <ion-button
+                      slot="start"
+                      fill="clear"
+                      class="stock-toggle-btn"
+                      [color]="
+                        product.inStock
+                          ? product.lowStock
+                            ? 'warning'
+                            : 'success'
+                          : 'medium'
+                      "
+                      [attr.aria-label]="
+                        product.inStock
+                          ? ('pages.pantry.markOutOfStock' | translate)
+                          : ('pages.pantry.markInStock' | translate)
+                      "
+                      [title]="
+                        product.inStock
+                          ? ('pages.pantry.inPantryTooltip' | translate)
+                          : ('pages.pantry.outOfStockTooltip' | translate)
+                      "
+                      (click)="toggleInStock(product, $event)"
+                    >
+                      <ion-icon
+                        slot="icon-only"
+                        [name]="
+                          product.inStock
+                            ? 'checkmark-circle'
+                            : 'checkmark-circle-outline'
+                        "
+                      ></ion-icon>
+                    </ion-button>
+                  }
+
+                  <ion-label class="ion-text-wrap">
+                    <div class="product-title-line">
+                      <span class="product-title">{{ product.title }}</span>
+                      @if (product.isStaple) {
+                        <ion-icon
+                          name="star"
+                          color="warning"
+                          class="staple-icon"
+                        ></ion-icon>
+                      }
+                      @if (activeTab() === "products") {
+                        @if (product.inStock && product.lowStock) {
+                          <ion-badge color="warning" class="status-badge">
+                            {{ "pages.pantry.badge.low" | translate }}
+                          </ion-badge>
+                        } @else if (product.inStock) {
+                          <ion-badge color="success" class="status-badge">
+                            {{ "pages.pantry.badge.inStock" | translate }}
+                          </ion-badge>
+                        } @else {
+                          <ion-badge color="medium" class="status-badge">
+                            {{ "pages.pantry.badge.out" | translate }}
+                          </ion-badge>
+                        }
+                      } @else if (product.lowStock) {
+                        <ion-badge color="warning" class="status-badge">
+                          {{ "pages.pantry.badge.low" | translate }}
+                        </ion-badge>
+                      }
+
+                      @if (
+                        product.inStock &&
+                        getExpiryStatus(product) === "expired"
+                      ) {
+                        <ion-badge color="danger" class="status-badge">
+                          {{ "pages.pantry.badge.expired" | translate }}
+                        </ion-badge>
+                      } @else if (
+                        product.inStock &&
+                        getExpiryStatus(product) === "expiringSoon"
+                      ) {
+                        <ion-badge color="warning" class="status-badge">
+                          {{
+                            "pages.pantry.badge.expiresOn"
+                              | translate
+                                : { date: formatExpiryDate(product.expiresAt) }
+                          }}
+                        </ion-badge>
+                      }
+                    </div>
+
+                    <p class="product-meta">
+                      @if (formatStockSummary(product)) {
+                        <span>{{ formatStockSummary(product) }}</span>
+                      }
+                      @if (
+                        formatStockSummary(product) &&
+                        (product.storageLocation || product.categoryTitle)
+                      ) {
+                        <span> · </span>
+                      }
+                      @if (
+                        product.storageLocation &&
+                        currentGroupBy() !== "location"
+                      ) {
+                        <span>{{ product.storageLocation }}</span>
+                        @if (currentGroupBy() !== "aisle") {
+                          <span> · </span>
+                        }
+                      }
+                      @if (currentGroupBy() !== "aisle") {
+                        <span>{{
+                          parseCategoryTitle(product.categoryTitle)
+                        }}</span>
+                      }
+                    </p>
+                    @if (product.notes) {
+                      <p class="product-notes">{{ product.notes }}</p>
+                    }
+                  </ion-label>
+
+                  @if (!selectMode()) {
+                    <div slot="end" class="row-actions">
+                      @if (
+                        activeTab() === "on-hand" && canStepQuantity(product)
+                      ) {
+                        <div class="qty-stepper">
+                          <ion-button
+                            fill="clear"
+                            size="small"
+                            color="medium"
+                            [attr.aria-label]="
+                              'pages.pantry.decreaseQuantity' | translate
+                            "
+                            (click)="stepQuantity(product, -1, $event)"
+                          >
+                            <ion-icon
+                              name="remove-outline"
+                              slot="icon-only"
+                            ></ion-icon>
+                          </ion-button>
+                          <span class="qty-value">
+                            {{ product.quantity || "✓" }}
+                          </span>
+                          <ion-button
+                            fill="clear"
+                            size="small"
+                            color="medium"
+                            [attr.aria-label]="
+                              'pages.pantry.increaseQuantity' | translate
+                            "
+                            (click)="stepQuantity(product, 1, $event)"
+                          >
+                            <ion-icon
+                              name="add-outline"
+                              slot="icon-only"
+                            ></ion-icon>
+                          </ion-button>
+                        </div>
+                      }
+
+                      @if (activeTab() === "on-hand") {
+                        <ion-button
+                          fill="clear"
+                          size="small"
+                          [color]="product.lowStock ? 'warning' : 'medium'"
+                          [attr.aria-label]="
+                            'pages.pantry.toggleLowStock' | translate
+                          "
+                          [title]="'pages.pantry.toggleLowStock' | translate"
+                          (click)="toggleLowStock(product, $event)"
+                        >
+                          <ion-icon
+                            name="alert-circle-outline"
+                            slot="icon-only"
+                          ></ion-icon>
+                        </ion-button>
+                      }
+
+                      <ion-button
+                        fill="clear"
+                        size="small"
+                        color="primary"
+                        [attr.aria-label]="
+                          'pages.pantry.addToShoppingList' | translate
+                        "
+                        [title]="'pages.pantry.addToShoppingList' | translate"
+                        (click)="addProductsToShoppingList([product], $event)"
+                      >
+                        <ion-icon
+                          name="cart-outline"
+                          slot="icon-only"
+                        ></ion-icon>
+                      </ion-button>
+                    </div>
+                  }
+                </ion-item>
+              }
+            </ion-item-group>
+          }
+        </ion-list>
+      }
+    }
+
+    <br />
+    <br />
+    <br />
+    <br />
+  </div>
+
+  @if (!isNativeIOS) {
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+      <ion-fab-button (click)="openAddProductModal()" color="primary">
+        <ion-icon name="add-outline"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  }
+</ion-content>

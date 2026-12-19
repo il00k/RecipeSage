@@ -12,9 +12,12 @@
 
 <ion-content class="ion-padding grouped-content">
   <div>
-    <ion-segment (ionChange)="inputTypeChanged($event)" value="items">
+    <ion-segment (ionChange)="inputTypeChanged($event)" [value]="inputType">
       <ion-segment-button value="items">
         {{ "pages.newShoppingListItem.items" | translate }}
+      </ion-segment-button>
+      <ion-segment-button value="inventory">
+        {{ "pages.newShoppingListItem.inventory" | translate }}
       </ion-segment-button>
       <ion-segment-button value="recipe">
         {{ "pages.newShoppingListItem.recipe" | translate }}
@@ -39,6 +42,101 @@
             autocorrect="on"
             [spellcheck]="true"
           ></text-area>
+        </div>
+      }
+      @case ("inventory") {
+        <div class="inventory-picker">
+          <ion-searchbar
+            [value]="inventorySearch()"
+            (ionInput)="inventorySearch.set($any($event).target?.value || '')"
+            [placeholder]="
+              'pages.newShoppingListItem.inventorySearchPlaceholder' | translate
+            "
+            class="inventory-searchbar"
+          ></ion-searchbar>
+
+          <div class="inventory-chips">
+            <ion-chip
+              [color]="inventoryFilter() === 'all' ? 'primary' : undefined"
+              [outline]="inventoryFilter() !== 'all'"
+              (click)="inventoryFilter.set('all')"
+            >
+              <ion-label>{{ "pages.pantry.filter.all" | translate }}</ion-label>
+            </ion-chip>
+            <ion-chip
+              [color]="inventoryFilter() === 'restock' ? 'warning' : undefined"
+              [outline]="inventoryFilter() !== 'restock'"
+              (click)="inventoryFilter.set('restock')"
+            >
+              <ion-label>
+                {{ "pages.newShoppingListItem.inventoryFilterRestock" | translate }}
+              </ion-label>
+            </ion-chip>
+            <ion-chip
+              [color]="inventoryFilter() === 'staples' ? 'primary' : undefined"
+              [outline]="inventoryFilter() !== 'staples'"
+              (click)="inventoryFilter.set('staples')"
+            >
+              <ion-label>
+                {{ "pages.newShoppingListItem.inventoryFilterStaples" | translate }}
+              </ion-label>
+            </ion-chip>
+          </div>
+
+          @if (products() === undefined) {
+            <div class="inventory-empty">
+              <ion-spinner></ion-spinner>
+            </div>
+          } @else if (filteredInventoryProducts().length === 0) {
+            <p class="inventory-empty">
+              {{ "pages.newShoppingListItem.inventoryEmpty" | translate }}
+            </p>
+          } @else {
+            <ion-list inset="true" class="inventory-list">
+              @for (product of filteredInventoryProducts(); track product.id) {
+                <ion-item>
+                  <ion-checkbox
+                    labelPlacement="end"
+                    justify="start"
+                    [checked]="isProductSelected(product.id)"
+                    (ionChange)="toggleProduct(product.id)"
+                  >
+                    <div class="inventory-item-label ion-text-wrap">
+                      <div class="inventory-title-row">
+                        <span>{{ product.title }}</span>
+                        @if (product.isStaple) {
+                          <ion-icon
+                            name="star"
+                            color="warning"
+                            class="staple-icon"
+                          ></ion-icon>
+                        }
+                        @if (product.inStock && product.lowStock) {
+                          <ion-badge color="warning" class="status-badge">
+                            {{ "pages.pantry.badge.low" | translate }}
+                          </ion-badge>
+                        } @else if (product.inStock) {
+                          <ion-badge color="success" class="status-badge">
+                            {{ "pages.pantry.badge.inStock" | translate }}
+                          </ion-badge>
+                        } @else {
+                          <ion-badge color="medium" class="status-badge">
+                            {{ "pages.pantry.badge.out" | translate }}
+                          </ion-badge>
+                        }
+                      </div>
+                      <p class="inventory-subtitle">
+                        {{ parseCategoryTitle(product.categoryTitle) }}
+                        @if (product.storageLocation) {
+                          <span> · {{ product.storageLocation }}</span>
+                        }
+                      </p>
+                    </div>
+                  </ion-checkbox>
+                </ion-item>
+              }
+            </ion-list>
+          }
         </div>
       }
       @case ("recipe") {

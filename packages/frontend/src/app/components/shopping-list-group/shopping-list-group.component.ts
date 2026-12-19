@@ -75,6 +75,7 @@ export class ShoppingListGroupComponent {
   @Output() copyToList = new EventEmitter<
     [ShoppingListItemSummary[], string]
   >();
+  @Output() restockToPantry = new EventEmitter<ShoppingListItemSummary[]>();
 
   constructor() {
     addIcons({ chevronDown, chevronForward });

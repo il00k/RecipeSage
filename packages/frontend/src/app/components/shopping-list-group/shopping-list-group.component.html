@@ -16,6 +16,7 @@
     (deleteClick)="deleteClick.emit(group.items)"
     (moveToList)="moveToList.emit([group.items, $event])"
     (copyToList)="copyToList.emit([group.items, $event])"
+    (restockToPantry)="restockToPantry.emit(group.items)"
   ></shopping-list-item>
 }
 @if (group.items.length > 1) {
@@ -65,6 +66,7 @@
         (deleteClick)="deleteClick.emit([item])"
         (moveToList)="moveToList.emit([[item], $event])"
         (copyToList)="copyToList.emit([[item], $event])"
+        (restockToPantry)="restockToPantry.emit([item])"
       ></shopping-list-item>
     }
   }

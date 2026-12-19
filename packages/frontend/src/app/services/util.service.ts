@@ -486,6 +486,12 @@ export const RouteMap = {
     },
     path: "shopping-lists/:shoppingListId",
   },
+  PantryPage: {
+    getPath(tab?: "on-hand" | "products") {
+      return tab ? `/pantry?tab=${tab}` : `/pantry`;
+    },
+    path: "pantry",
+  },
 };
 
 // This can be used for fallback when a non-localized language is requested

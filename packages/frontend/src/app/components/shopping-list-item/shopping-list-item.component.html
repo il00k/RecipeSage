@@ -105,6 +105,17 @@
                   {{ "components.shoppingListItem.edit" | translate }}
                 </ion-label>
               </ion-item>
+              <ion-item
+                fill="clear"
+                (click)="dismissMoveToPopover(); restockToPantry.emit()"
+                button
+                detail="false"
+              >
+                <ion-icon slot="start" icon="basket-outline"></ion-icon>
+                <ion-label>
+                  {{ "components.shoppingListItem.restockToPantry" | translate }}
+                </ion-label>
+              </ion-item>
               @if (!hideDeleteOption) {
                 <ion-item
                   fill="clear"

@@ -7,6 +7,7 @@ export enum EventName {
   LabelCreated = "label:created",
   LabelUpdated = "label:updated",
   LabelDeleted = "label:deleted",
+  ProductsUpdated = "products:updated",
   ImportPepperplateComplete = "import:pepperplate:complete",
   ImportPepperplateFailed = "import:pepperplate:failed",
   ImportPepperplateWorking = "import:pepperplate:working",

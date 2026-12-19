@@ -60,6 +60,7 @@ import {
 import {
   addOutline,
   arrowUndoOutline,
+  basketOutline,
   cartOutline,
   chevronDown,
   chevronForward,
@@ -177,6 +178,7 @@ export class ShoppingListPage {
     addIcons({
       addOutline,
       arrowUndoOutline,
+      basketOutline,
       cartOutline,
       chevronDown,
       chevronForward,
@@ -603,11 +605,51 @@ export class ShoppingListPage {
     toast.present();
   }
 
+  async restockItemsToPantry(items: ShoppingListItemSummary[]) {
+    if (!items.length) return;
+
+    const rawItemsById = new Map(
+      (this.shoppingListItems() || []).map((item) => [item.id, item]),
+    );
+
+    const loading = this.loadingService.start();
+    const response =
+      await this.serverActionsService.products.restockFromShoppingList({
+        items: items.map((item) => ({
+          title: item.title,
+          categoryTitle: rawItemsById.get(item.id)?.categoryTitle ?? null,
+        })),
+      });
+    loading.dismiss();
+    if (!response) return;
+
+    const message = await this.translate
+      .get("pages.shoppingList.restockedToPantry", {
+        itemCount: response.restockedCount,
+      })
+      .toPromise();
+
+    const toast = await this.toastCtrl.create({
+      message,
+      duration: 5000,
+      buttons: [
+        {
+          text: this.translate.instant("pages.shoppingList.viewPantry"),
+          handler: () => {
+            this.navCtrl.navigateForward(RouteMap.PantryPage.getPath("on-hand"));
+          },
+        },
+      ],
+    });
+    toast.present();
+  }
+
   async _addItems(
     items: {
       title: string;
       completed: boolean;
       recipeId: string | null;
+      categoryTitle?: string | null;
     }[],
   ) {
     if (!this.shoppingList()) return;
@@ -617,6 +659,7 @@ export class ShoppingListPage {
         title: el.title.trim(),
         completed: el.completed,
         recipeId: el.recipeId,
+        ...(el.categoryTitle ? { categoryTitle: el.categoryTitle } : {}),
       }))
       .filter((el) => el.title.length > 0);
 

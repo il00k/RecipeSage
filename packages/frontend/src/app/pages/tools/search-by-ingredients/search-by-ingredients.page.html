@@ -44,6 +44,16 @@
 
     <ion-button
       expand="block"
+      fill="outline"
+      (click)="loadFromPantry()"
+      [disabled]="loading"
+    >
+      <ion-icon name="basket-outline" slot="start"></ion-icon>
+      {{ "pages.searchByIngredients.usePantryButton" | translate }}
+    </ion-button>
+
+    <ion-button
+      expand="block"
       class="search-button"
       (click)="search()"
       [disabled]="loading"

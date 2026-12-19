@@ -7,6 +7,7 @@ import { createCallerFactory, router } from "./trpc";
 import { createContext } from "./context";
 import { usersRouter } from "./procedures/users/usersRouter";
 import { shoppingListsRouter } from "./procedures/shoppingLists/shoppingListsRouter";
+import { productsRouter } from "./procedures/products/productsRouter";
 import { recipesRouter } from "./procedures/recipes/recipesRouter";
 import { mealPlansRouter } from "./procedures/mealPlans/mealPlansRouter";
 import { labelsRouter } from "./procedures/labels/labelsRouter";
@@ -32,6 +33,7 @@ export const appRouter = router({
   recipes: recipesRouter,
   mealPlans: mealPlansRouter,
   shoppingLists: shoppingListsRouter,
+  products: productsRouter,
   assistant: assistantRouter,
   users: usersRouter,
   ml: mlRouter,

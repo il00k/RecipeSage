@@ -1,0 +1,443 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>
+      @if (isEditMode) {
+        {{ "pages.productModal.editTitle" | translate }}
+      } @else {
+        {{ "pages.productModal.addTitle" | translate }}
+      }
+    </ion-title>
+
+    <ion-buttons slot="end">
+      @if (isEditMode) {
+        <ion-button
+          color="danger"
+          [attr.aria-label]="'generic.delete' | translate"
+          (click)="confirmDelete()"
+        >
+          <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+        </ion-button>
+      }
+      <ion-button (click)="cancel()">
+        <ion-icon name="close-outline" slot="icon-only"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding grouped-content">
+  @if (!isEditMode) {
+    <div class="mode-segment">
+      <ion-segment [(ngModel)]="mode">
+        <ion-segment-button value="single">
+          <ion-label>{{ "pages.productModal.mode.single" | translate }}</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="bulk">
+          <ion-label>{{ "pages.productModal.mode.bulk" | translate }}</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="markdown">
+          <ion-label>{{
+            "pages.productModal.mode.markdown" | translate
+          }}</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+    </div>
+  }
+
+  @if (mode === "single") {
+    <div class="form-stack">
+      <text-input
+        label="{{ 'pages.productModal.name.label' | translate }}"
+        placeholder="{{ 'pages.productModal.name.placeholder' | translate }}"
+        [(ngModel)]="title"
+        [maxlength]="titleMaxLength"
+        autocapitalize="on"
+        autocorrect="on"
+      ></text-input>
+
+      <ion-list inset="true" class="compact-list">
+        <ion-item>
+          <ion-toggle [(ngModel)]="inStock">
+            {{ "pages.productModal.inStock" | translate }}
+          </ion-toggle>
+        </ion-item>
+        @if (inStock) {
+          <ion-item>
+            <ion-toggle [(ngModel)]="lowStock">
+              {{ "pages.productModal.lowStock" | translate }}
+            </ion-toggle>
+          </ion-item>
+        }
+        <ion-item>
+          <ion-toggle [(ngModel)]="isStaple">
+            {{ "pages.productModal.isStaple" | translate }}
+          </ion-toggle>
+        </ion-item>
+      </ion-list>
+
+      <div class="quantity-row">
+        <text-input
+          label="{{ 'pages.productModal.quantity.label' | translate }}"
+          placeholder="{{
+            'pages.productModal.quantity.placeholder' | translate
+          }}"
+          [(ngModel)]="quantity"
+          [maxlength]="quantityMaxLength"
+        ></text-input>
+        <text-input
+          label="{{ 'pages.productModal.unit.label' | translate }}"
+          placeholder="{{ 'pages.productModal.unit.placeholder' | translate }}"
+          [(ngModel)]="unit"
+          [maxlength]="unitMaxLength"
+        ></text-input>
+      </div>
+
+      <div class="field-section">
+        <text-input
+          label="{{ 'pages.productModal.location.label' | translate }}"
+          placeholder="{{
+            'pages.productModal.location.placeholder' | translate
+          }}"
+          [(ngModel)]="storageLocation"
+          [maxlength]="storageLocationMaxLength"
+          autocapitalize="on"
+        ></text-input>
+        <div class="chip-row">
+          @for (loc of locationSuggestions; track loc) {
+            <ion-chip
+              [color]="storageLocation === loc ? 'primary' : undefined"
+              [outline]="storageLocation !== loc"
+              (click)="selectLocation(loc)"
+            >
+              <ion-label>{{ loc }}</ion-label>
+            </ion-chip>
+          }
+        </div>
+      </div>
+
+      <ion-list inset="true" class="compact-list">
+        <ion-item>
+          <ion-select
+            label="{{ 'pages.productModal.aisle.label' | translate }}"
+            interface="popover"
+            [(ngModel)]="categoryValue"
+          >
+            @if (!isEditMode) {
+              <ion-select-option [value]="autoCategoryValue">
+                {{ "pages.productModal.aisle.auto" | translate }}
+              </ion-select-option>
+            }
+            @for (cat of categoryOptions; track cat.value) {
+              <ion-select-option [value]="cat.value">
+                {{ cat.label }}
+              </ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">
+            {{ "pages.productModal.expiresAt.label" | translate }}
+          </ion-label>
+          <div class="date-input-row">
+            <input
+              type="date"
+              class="native-date-input"
+              [(ngModel)]="expiresAt"
+            />
+            @if (expiresAt) {
+              <ion-button
+                fill="clear"
+                size="small"
+                color="medium"
+                (click)="clearExpiresAt()"
+              >
+                <ion-icon name="close-outline" slot="icon-only"></ion-icon>
+              </ion-button>
+            }
+          </div>
+        </ion-item>
+      </ion-list>
+
+      <text-area
+        label="{{ 'pages.productModal.notes.label' | translate }}"
+        placeholder="{{ 'pages.productModal.notes.placeholder' | translate }}"
+        [(ngModel)]="notes"
+        [rows]="3"
+        [autoGrow]="true"
+        [maxlength]="notesMaxLength"
+        autocapitalize="on"
+      ></text-area>
+    </div>
+  } @else if (mode === "bulk") {
+    <div class="form-stack">
+      <text-area
+        label="{{ 'pages.productModal.bulk.label' | translate }}"
+        helperText="{{ 'pages.productModal.bulk.helper' | translate }}"
+        placeholder="{{ 'pages.productModal.bulk.placeholder' | translate }}"
+        [(ngModel)]="bulkText"
+        [rows]="6"
+        [autoGrow]="true"
+        autocapitalize="on"
+        autocorrect="on"
+      ></text-area>
+
+      <ion-list inset="true" class="compact-list">
+        <ion-item>
+          <ion-toggle [(ngModel)]="bulkInStock">
+            {{ "pages.productModal.bulk.inStock" | translate }}
+          </ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-toggle [(ngModel)]="bulkIsStaple">
+            {{ "pages.productModal.isStaple" | translate }}
+          </ion-toggle>
+        </ion-item>
+      </ion-list>
+
+      <div class="field-section">
+        <text-input
+          label="{{ 'pages.productModal.location.label' | translate }}"
+          placeholder="{{
+            'pages.productModal.location.placeholder' | translate
+          }}"
+          [(ngModel)]="bulkStorageLocation"
+          [maxlength]="storageLocationMaxLength"
+          autocapitalize="on"
+        ></text-input>
+        <div class="chip-row">
+          @for (loc of locationSuggestions; track loc) {
+            <ion-chip
+              [color]="bulkStorageLocation === loc ? 'primary' : undefined"
+              [outline]="bulkStorageLocation !== loc"
+              (click)="selectLocation(loc)"
+            >
+              <ion-label>{{ loc }}</ion-label>
+            </ion-chip>
+          }
+        </div>
+      </div>
+    </div>
+  } @else {
+    <div class="form-stack">
+      <input
+        #mdFileInput
+        type="file"
+        accept=".md,.markdown,.txt,text/markdown,text/plain"
+        hidden
+        (change)="onMarkdownFileSelected($event)"
+      />
+
+      <div
+        class="markdown-dropzone"
+        [class.drag-active]="markdownDragActive"
+        (click)="mdFileInput.click()"
+        (dragover)="onMarkdownDragOver($event)"
+        (dragleave)="onMarkdownDragLeave($event)"
+        (drop)="onMarkdownDrop($event)"
+      >
+        <ion-icon name="cloud-upload-outline" class="dropzone-icon"></ion-icon>
+        <div class="dropzone-title">
+          @if (markdownFileName) {
+            {{ markdownFileName }}
+          } @else {
+            {{ "pages.productModal.markdown.uploadPrompt" | translate }}
+          }
+        </div>
+        <div class="dropzone-hint">
+          {{ "pages.productModal.markdown.uploadHint" | translate }}
+        </div>
+        @if (markdownFileName) {
+          <ion-button
+            size="small"
+            fill="clear"
+            color="medium"
+            (click)="$event.stopPropagation(); clearMarkdownFile()"
+          >
+            {{ "pages.productModal.markdown.clearFile" | translate }}
+          </ion-button>
+        }
+      </div>
+
+      <text-area
+        label="{{ 'pages.productModal.markdown.pasteLabel' | translate }}"
+        helperText="{{ 'pages.productModal.markdown.pasteHelper' | translate }}"
+        placeholder="{{
+          'pages.productModal.markdown.pastePlaceholder' | translate
+        }}"
+        [(ngModel)]="markdownText"
+        (ngModelChange)="reparseMarkdown()"
+        [rows]="5"
+        [autoGrow]="true"
+      ></text-area>
+
+      <ion-list inset="true" class="compact-list">
+        <ion-item>
+          <ion-toggle
+            [(ngModel)]="markdownInStock"
+            (ngModelChange)="reparseMarkdown()"
+          >
+            {{ "pages.productModal.markdown.defaultInStock" | translate }}
+          </ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-toggle
+            [(ngModel)]="markdownIsStaple"
+            (ngModelChange)="reparseMarkdown()"
+          >
+            {{ "pages.productModal.isStaple" | translate }}
+          </ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-select
+            label="{{ 'pages.productModal.markdown.headingMode.label' | translate }}"
+            interface="popover"
+            [(ngModel)]="markdownHeadingMode"
+            (ngModelChange)="reparseMarkdown()"
+          >
+            <ion-select-option value="auto">
+              {{ "pages.productModal.markdown.headingMode.auto" | translate }}
+            </ion-select-option>
+            <ion-select-option value="location">
+              {{
+                "pages.productModal.markdown.headingMode.location" | translate
+              }}
+            </ion-select-option>
+            <ion-select-option value="aisle">
+              {{ "pages.productModal.markdown.headingMode.aisle" | translate }}
+            </ion-select-option>
+            <ion-select-option value="ignore">
+              {{ "pages.productModal.markdown.headingMode.ignore" | translate }}
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+
+      <div class="field-section">
+        <text-input
+          label="{{ 'pages.productModal.location.label' | translate }}"
+          placeholder="{{
+            'pages.productModal.location.placeholder' | translate
+          }}"
+          [(ngModel)]="markdownStorageLocation"
+          (ngModelChange)="reparseMarkdown()"
+          [maxlength]="storageLocationMaxLength"
+          autocapitalize="on"
+        ></text-input>
+        <div class="chip-row">
+          @for (loc of locationSuggestions; track loc) {
+            <ion-chip
+              [color]="markdownStorageLocation === loc ? 'primary' : undefined"
+              [outline]="markdownStorageLocation !== loc"
+              (click)="selectLocation(loc)"
+            >
+              <ion-label>{{ loc }}</ion-label>
+            </ion-chip>
+          }
+        </div>
+      </div>
+
+      @if (parsedMarkdownProducts.length > 0) {
+        <div class="markdown-preview">
+          <div class="preview-header">
+            <ion-icon name="document-text-outline"></ion-icon>
+            <span>
+              {{
+                "pages.productModal.markdown.previewTitle"
+                  | translate: { count: parsedMarkdownProducts.length }
+              }}
+            </span>
+          </div>
+          <ion-list inset="true" class="compact-list preview-list">
+            @for (item of parsedMarkdownProducts.slice(0, 50); track item.title) {
+              <ion-item class="preview-item">
+                <ion-label class="ion-text-wrap">
+                  <div class="preview-title-row">
+                    <span>{{ item.title }}</span>
+                    @if (item.isStaple) {
+                      <ion-icon name="star" color="warning"></ion-icon>
+                    }
+                    @if (item.inStock && item.lowStock) {
+                      <ion-badge color="warning" class="preview-badge">
+                        {{ "pages.pantry.badge.low" | translate }}
+                      </ion-badge>
+                    } @else if (item.inStock) {
+                      <ion-badge color="success" class="preview-badge">
+                        {{ "pages.pantry.badge.inStock" | translate }}
+                      </ion-badge>
+                    } @else {
+                      <ion-badge color="medium" class="preview-badge">
+                        {{ "pages.pantry.badge.out" | translate }}
+                      </ion-badge>
+                    }
+                  </div>
+                  <p class="preview-meta">
+                    @if (formatPreviewStock(item)) {
+                      <span>{{ formatPreviewStock(item) }}</span>
+                    }
+                    @if (formatPreviewStock(item) && item.storageLocation) {
+                      <span> · </span>
+                    }
+                    @if (item.storageLocation) {
+                      <span>{{ item.storageLocation }}</span>
+                    }
+                    @if (
+                      (formatPreviewStock(item) || item.storageLocation) &&
+                      item.categoryTitle
+                    ) {
+                      <span> · </span>
+                    }
+                    @if (item.categoryTitle) {
+                      <span>{{ parseCategoryLabel(item.categoryTitle) }}</span>
+                    }
+                    @if (item.notes) {
+                      <span> — {{ item.notes }}</span>
+                    }
+                  </p>
+                </ion-label>
+              </ion-item>
+            }
+          </ion-list>
+          @if (parsedMarkdownProducts.length > 50) {
+            <p class="preview-more">
+              {{
+                "pages.productModal.markdown.previewMore"
+                  | translate: { count: parsedMarkdownProducts.length - 50 }
+              }}
+            </p>
+          }
+        </div>
+      }
+    </div>
+  }
+</ion-content>
+
+<ion-footer class="ion-padding">
+  <ion-button expand="block" (click)="save()" [disabled]="!isFormValid()">
+    @if (mode === "bulk") {
+      <ion-icon name="list-outline" slot="start"></ion-icon>
+      <ion-label>
+        {{
+          "pages.productModal.bulk.submit"
+            | translate: { count: parseBulkLines().length }
+        }}
+      </ion-label>
+    } @else if (mode === "markdown") {
+      <ion-icon name="cloud-upload-outline" slot="start"></ion-icon>
+      <ion-label>
+        {{
+          "pages.productModal.markdown.submit"
+            | translate: { count: parsedMarkdownProducts.length }
+        }}
+      </ion-label>
+    } @else {
+      <ion-icon name="checkmark-outline" slot="start"></ion-icon>
+      <ion-label>
+        @if (isEditMode) {
+          {{ "generic.save" | translate }}
+        } @else {
+          {{ "pages.productModal.addSubmit" | translate }}
+        }
+      </ion-label>
+    }
+  </ion-button>
+</ion-footer>

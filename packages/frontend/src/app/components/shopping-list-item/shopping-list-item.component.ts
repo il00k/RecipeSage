@@ -30,6 +30,7 @@ import type { ShoppingListSummary } from "@recipesage/prisma";
 import {
   arrowBackOutline,
   arrowForwardOutline,
+  basketOutline,
   copyOutline,
   createOutline,
   ellipsisVerticalOutline,
@@ -124,6 +125,7 @@ export class ShoppingListItemComponent {
   @Output() deleteClick = new EventEmitter<null>();
   @Output() moveToList = new EventEmitter<string>();
   @Output() copyToList = new EventEmitter<string>();
+  @Output() restockToPantry = new EventEmitter<null>();
 
   @ViewChild("moveToPopover") moveToPopover!: HTMLIonPopoverElement;
 
@@ -135,6 +137,7 @@ export class ShoppingListItemComponent {
     addIcons({
       arrowBackOutline,
       arrowForwardOutline,
+      basketOutline,
       copyOutline,
       createOutline,
       ellipsisVerticalOutline,

@@ -626,6 +626,13 @@ export const appRoutes: Routes = [
     canDeactivate: [UnsavedChangesGuardService],
     title: "pages.shoppingList.tabTitle",
   },
+  {
+    path: RouteMap.PantryPage.path,
+    loadComponent: () =>
+      import("./pages/pantry/pantry.page").then((m) => m.PantryPage),
+    canDeactivate: [UnsavedChangesGuardService],
+    title: "pages.pantry.tabTitle",
+  },
   // Legacy redirects
   { path: "about-details", redirectTo: "/about/details", pathMatch: "full" },
   { path: "login", redirectTo: "/auth/login", pathMatch: "full" },

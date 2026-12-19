@@ -2,6 +2,7 @@ import { Injectable, inject } from "@angular/core";
 
 import { RecipesActionsService } from "./server-actions/recipes-actions.service";
 import { ShoppingListsActionsService } from "./server-actions/shopping-lists-actions.service";
+import { ProductsActionsService } from "./server-actions/products-actions.service";
 import { MealPlansActionsService } from "./server-actions/meal-plans-actions.service";
 import { LabelsActionsService } from "./server-actions/labels-actions.service";
 import { LabelGroupsActionsService } from "./server-actions/label-groups-actions.service";
@@ -25,6 +26,7 @@ export class ServerActionsService {
   discover = inject(DiscoverActionsService);
   recipes = inject(RecipesActionsService);
   shoppingLists = inject(ShoppingListsActionsService);
+  products = inject(ProductsActionsService);
   mealPlans = inject(MealPlansActionsService);
   labels = inject(LabelsActionsService);
   labelGroups = inject(LabelGroupsActionsService);

@@ -14,7 +14,9 @@ import {
   type UnitSystem,
 } from "../../modals/scale-recipe/scale-recipe.component";
 import { PreferencesService } from "../../services/preferences.service";
+import { ServerActionsService } from "../../services/server-actions.service";
 import { UtilService } from "../../services/util.service";
+import type { ProductSummary } from "@recipesage/prisma";
 import {
   ShoppingListPreferenceKey,
   ParsedIngredient,
@@ -22,6 +24,8 @@ import {
   parseIngredients,
   inferIngredientsNotation,
   applyDecimalNotation,
+  matchIngredientToPantry,
+  formatProductStockSummary,
   SHOPPING_LIST_ITEMS_TITLE_LENGTH_LIMIT,
   type DecimalNotation,
 } from "@recipesage/util/shared";
@@ -34,6 +38,7 @@ import {
   IonItemGroup,
   IonButton,
   IonIcon,
+  IonBadge,
 } from "@ionic/angular";
 import { addIcons } from "ionicons";
 import { createOutline } from "ionicons/icons";
@@ -58,17 +63,22 @@ import { IngredientTextComponent } from "../ingredient-text/ingredient-text.comp
     IonItemGroup,
     IonButton,
     IonIcon,
+    IonBadge,
   ],
 })
 export class SelectIngredientsComponent {
   private modalCtrl = inject(ModalController);
   private preferencesService = inject(PreferencesService);
+  private serverActionsService = inject(ServerActionsService);
   private translate = inject(TranslateService);
   private utilService = inject(UtilService);
 
   allSelected = true;
   ingredientBinders: { [index: number]: boolean } = {};
   scaledIngredients: ParsedIngredient[] = [];
+  pantryProducts: ProductSummary[] = [];
+  pantryMatchesByIndex: Record<number, ProductSummary | undefined> = {};
+  private userToggledIndices = new Set<number>();
   scale: string = "1";
   unitSystem: UnitSystem = "original";
   decimalNotationMode: DecimalNotation = ".";
@@ -80,6 +90,60 @@ export class SelectIngredientsComponent {
 
   constructor() {
     addIcons({ createOutline });
+    void this.loadPantryProducts();
+  }
+
+  private async loadPantryProducts() {
+    if (!this.utilService.isLoggedIn()) return;
+    const products = await this.serverActionsService.products.getProductsOnce({
+      0: () => {},
+      401: () => {},
+      500: () => {},
+    });
+    if (!products) return;
+    this.pantryProducts = products.filter((p) => p.inStock);
+    if (this.scaledIngredients.length > 0) {
+      this.syncPantryMatches(true);
+    }
+  }
+
+  getPantryBadgeText(product: ProductSummary): string {
+    const qty = formatProductStockSummary(product);
+    const details = [qty, product.storageLocation].filter(Boolean).join(" · ");
+    const base = this.translate.instant(
+      product.lowStock
+        ? "components.selectIngredients.lowInPantry"
+        : "components.selectIngredients.inPantry",
+    );
+    return details ? `${base} (${details})` : base;
+  }
+
+  private syncPantryMatches(autoUncheckUntouched: boolean) {
+    this.pantryMatchesByIndex = {};
+    this.selectedIngredients = [];
+
+    for (let i = 0; i < (this.scaledIngredients || []).length; i++) {
+      const match = matchIngredientToPantry(
+        this.scaledIngredients[i].plaintextContent,
+        this.pantryProducts,
+      );
+      this.pantryMatchesByIndex[i] = match;
+
+      if (
+        autoUncheckUntouched &&
+        match &&
+        !match.lowStock &&
+        !this.userToggledIndices.has(i)
+      ) {
+        this.ingredientBinders[i] = false;
+      }
+
+      if (this.ingredientBinders[i]) {
+        this.selectedIngredients.push(this.scaledIngredients[i]);
+      }
+    }
+
+    this.selectedIngredientsChange.emit(this.selectedIngredients);
   }
 
   _ingredients!: string;
@@ -96,6 +160,7 @@ export class SelectIngredientsComponent {
     this.selectedIngredients = [];
     this.ingredientBinders = {};
     this.editedTextByIngredientIndex.clear();
+    this.userToggledIndices.clear();
 
     this.applyScale(true);
   }
@@ -189,9 +254,16 @@ export class SelectIngredientsComponent {
       });
 
     this.selectedIngredients = [];
+    this.pantryMatchesByIndex = {};
     for (let i = 0; i < (this.scaledIngredients || []).length; i++) {
       const isIgnored = this.isIngredientIgnored(this.scaledIngredients[i]);
-      if (init) this.ingredientBinders[i] = !isIgnored;
+      const pantryMatch = matchIngredientToPantry(
+        this.scaledIngredients[i].plaintextContent,
+        this.pantryProducts,
+      );
+      this.pantryMatchesByIndex[i] = pantryMatch;
+      const inPantryFullyStocked = !!pantryMatch && !pantryMatch.lowStock;
+      if (init) this.ingredientBinders[i] = !isIgnored && !inPantryFullyStocked;
       if (this.ingredientBinders[i])
         this.selectedIngredients.push(this.scaledIngredients[i]);
     }
@@ -219,6 +291,7 @@ export class SelectIngredientsComponent {
   }
 
   toggleIngredient(i: number) {
+    this.userToggledIndices.add(i);
     if (this.ingredientBinders[i]) {
       this.selectedIngredients.push(this.scaledIngredients[i]);
     } else {

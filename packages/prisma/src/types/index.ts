@@ -12,6 +12,7 @@ export * from "./SessionDTO";
 export * from "./shoppingListSummary";
 export * from "./shoppingListSummaryWithItems";
 export * from "./shoppingListItemSummary";
+export * from "./productSummary";
 export * from "./nutritionFilter";
 export * from "./personalAccessTokenSummary";
 export * from "./profileItemSummary";

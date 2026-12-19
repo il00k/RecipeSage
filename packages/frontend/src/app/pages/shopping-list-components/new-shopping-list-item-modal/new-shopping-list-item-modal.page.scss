@@ -1,0 +1,50 @@
+.inventory-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.inventory-searchbar {
+  --box-shadow: none;
+  padding: 0;
+}
+
+.inventory-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.inventory-list {
+  margin: 0;
+}
+
+.inventory-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.staple-icon {
+  font-size: 0.85rem;
+}
+
+.status-badge {
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 2px 6px;
+}
+
+.inventory-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--ion-color-medium);
+}
+
+.inventory-empty {
+  text-align: center;
+  color: var(--ion-color-medium);
+  padding: 24px 12px;
+}

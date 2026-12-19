@@ -52,6 +52,7 @@ export class NavListService {
     const shopping = await this.translate
       .get("pages.app.nav.shopping")
       .toPromise();
+    const pantry = await this.translate.get("pages.app.nav.pantry").toPromise();
     const meals = await this.translate.get("pages.app.nav.meals").toPromise();
     const tools = await this.translate.get("pages.app.nav.tools").toPromise();
     const settings = await this.translate
@@ -177,6 +178,15 @@ export class NavListService {
           title: shopping,
           icon: "cart-outline",
           url: RouteMap.ShoppingListsPage.getPath(),
+        },
+      ],
+      [
+        true,
+        {
+          id: "pantry",
+          title: pantry,
+          icon: "basket-outline",
+          url: RouteMap.PantryPage.getPath(),
         },
       ],
       [

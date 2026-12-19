@@ -1,6 +1,8 @@
-import { Component, inject, ChangeDetectionStrategy } from "@angular/core";
+import { Component, OnInit, inject, ChangeDetectionStrategy } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { NavController } from "@ionic/angular";
+import { ActivatedRoute } from "@angular/router";
+import { NavController, ToastController } from "@ionic/angular";
+import { TranslateService } from "@ngx-translate/core";
 import {
   IonHeader,
   IonToolbar,
@@ -66,8 +68,11 @@ type IngredientSearchResult =
     NullStateComponent,
   ],
 })
-export class SearchByIngredientsPage {
+export class SearchByIngredientsPage implements OnInit {
+  private route = inject(ActivatedRoute);
   private navCtrl = inject(NavController);
+  private toastCtrl = inject(ToastController);
+  private translate = inject(TranslateService);
   private utilService = inject(UtilService);
   private serverActionsService = inject(ServerActionsService);
   private preferencesService = inject(PreferencesService);
@@ -98,6 +103,39 @@ export class SearchByIngredientsPage {
       restaurantOutline,
       searchOutline,
     });
+  }
+
+  ngOnInit() {
+    const initialIngredients =
+      this.route.snapshot.queryParamMap.get("ingredients");
+    if (initialIngredients && initialIngredients.trim()) {
+      this.ingredientsText = initialIngredients.trim();
+      void this.search();
+    }
+  }
+
+  async loadFromPantry() {
+    const products = await this.serverActionsService.products.getProductsOnce();
+    if (!products) return;
+
+    const inStockTitles = products
+      .filter((p) => p.inStock)
+      .slice(0, SEARCH_RECIPES_BY_INGREDIENTS_MAX_TERMS)
+      .map((p) => p.title);
+
+    if (inStockTitles.length === 0) {
+      const toast = await this.toastCtrl.create({
+        message: this.translate.instant(
+          "pages.searchByIngredients.pantryEmpty",
+        ),
+        duration: 3000,
+      });
+      toast.present();
+      return;
+    }
+
+    this.ingredientsText = inStockTitles.join("\n");
+    void this.search();
   }
 
   get viewType(): "list" | "compact" {

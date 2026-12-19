@@ -628,6 +628,32 @@ model ShoppingList {
   @@map("ShoppingLists")
 }
 
+model Product {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  title           String    @db.VarChar(255)
+  normalizedKey   String    @db.VarChar(255)
+  categoryTitle   String?   @db.VarChar(255)
+  storageLocation String    @default("") @db.VarChar(255)
+  inStock         Boolean   @default(false)
+  quantity        String    @default("") @db.VarChar(100)
+  unit            String    @default("") @db.VarChar(100)
+  lowStock        Boolean   @default(false)
+  isStaple        Boolean   @default(false)
+  expiresAt       DateTime? @db.Date
+  notes           String    @default("")
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, normalizedKey], map: "Products_userId_normalizedKey_uk")
+  @@index([userId], map: "products_user_id")
+  @@index([userId, inStock], map: "products_user_in_stock")
+  @@index([userId, storageLocation], map: "products_user_storage_location")
+  @@index([userId, categoryTitle], map: "products_user_category_title")
+  @@map("Products")
+}
+
 model StripeEvent {
   id        String   @id @default(uuid()) @db.Uuid
   stripeId  String   @unique @db.VarChar(255)
@@ -760,6 +786,7 @@ model User {
   shoppingListItems         ShoppingListItem[]
   shoppingListCollaborators ShoppingListCollaborator[]
   shoppingLists             ShoppingList[]
+  products                  Product[]
   stripePayments            StripePayment[]
   subscriptions             UserSubscription[]
   storeTransactions         StoreTransaction[]

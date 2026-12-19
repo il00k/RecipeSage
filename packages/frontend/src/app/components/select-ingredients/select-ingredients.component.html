@@ -57,6 +57,16 @@
                   <ingredient-text
                     [text]="ingredient.plaintextContent"
                   ></ingredient-text>
+                  @if (pantryMatchesByIndex[i]; as pantryMatch) {
+                    <div class="pantry-match-row">
+                      <ion-badge
+                        [color]="pantryMatch.lowStock ? 'warning' : 'success'"
+                        class="pantry-match-badge"
+                      >
+                        {{ getPantryBadgeText(pantryMatch) }}
+                      </ion-badge>
+                    </div>
+                  }
                 </div>
               </ion-checkbox>
               <ion-button

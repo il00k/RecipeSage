@@ -31,6 +31,7 @@ export * from "./getShoppingListCategoryI18nKey";
 export * from "./getLanguageDirection";
 export * from "./discoverCategories";
 export * from "./recipeOrganization";
+export * from "./pantry";
 export * from "./desktopDownloads";
 export * from "./MOBILE_APP_STORE_URLS";
 export * from "./getAppStoreBadgeUrl";
